@@ -24,7 +24,10 @@ android {
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "mx.sisetracker"
+        // Since 0.3.0 a new app with its own key, next to "SISE Tracker"
+        // (mx.sisetracker, up to 0.2.0). Never change it or the key again:
+        // Android would install yet another app, without the saved cases.
+        applicationId = "mx.sisetracker2"
         minSdk = 26
         targetSdk = 37
         versionCode = providers.environmentVariable("SISE_VERSION_CODE").map { it.toInt() }.getOrElse(commitCount)

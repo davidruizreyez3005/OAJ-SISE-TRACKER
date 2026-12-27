@@ -39,30 +39,31 @@ Distribution is private (see `CLAUDE.md`): the release build is signed with
 the team's key and attached to a GitHub Release of this private repository.
 Never publish it anywhere else.
 
-- **Release build** (`assembleRelease`): the team's app, `mx.sisetracker`,
+- **Release build** (`assembleRelease`): the team's app, "SISE
+  Tracker 2" (`mx.sisetracker2`),
   shrunk with R8 (about 2.5 MB). Its versionCode is the number of commits
   (`git rev-list --count HEAD`), so each release installs over the previous
   one and keeps the saved cases.
 - **Debug build** (`assembleDebug`, also CI's artifact): a separate app,
-  "SISE Tracker (prueba)" (`mx.sisetracker.debug`), with its own data. It's
+  "SISE Tracker 2 (prueba)" (`mx.sisetracker2.debug`), with its own data. It's
   signed with the key of whatever machine built it, so it never replaces the
   real app.
 
 ### One-time setup
 
-1. The signing keystore is `sise-release.jks`, alias `sise`, certificate
-   SHA-256 `91:61:1C:4C:51:D1:43:83:E9:3D:62:B7:95:CD:96:F9:69:DC:72:8C:06:37:47:23:B0:0B:84:A0:45:35:4B:FE`.
+1. The signing keystore is `sise-tracker-2.jks`, alias `sise2`, certificate
+   SHA-256 `A0:1F:91:BE:DD:41:BB:B0:A5:06:81:1F:45:FD:D1:41:72:ED:81:72:E1:FD:E6:9A:8B:C2:80:39:FE:35:DE:DB`.
    Keep it and its password somewhere safe outside the repo (a password
    manager). Losing it means installed copies can't be updated; anyone who
    has it can sign updates. Check an APK with
-   `apksigner verify --print-certs sise-tracker-v0.2.0.apk`.
+   `apksigner verify --print-certs sise-tracker-v0.3.0.apk`.
 2. Add these repository secrets (Settings → Secrets and variables → Actions):
 
    | Secret | Value |
    |---|---|
-   | `SISE_KEYSTORE_BASE64` | `base64 -w0 sise-release.jks` (on macOS: `base64 -i sise-release.jks`) |
+   | `SISE_KEYSTORE_BASE64` | `base64 -w0 sise-tracker-2.jks` (on macOS: `base64 -i sise-tracker-2.jks`) |
    | `SISE_KEYSTORE_PASSWORD` | the keystore password |
-   | `SISE_KEY_ALIAS` | `sise` |
+   | `SISE_KEY_ALIAS` | `sise2` |
    | `SISE_KEY_PASSWORD` | the key password (the same as the keystore's) |
 
 3. Copy `docs/workflows/ci.yml` and `docs/workflows/release.yml` to
@@ -87,17 +88,18 @@ Don't rewrite the history of the branch you release from: the versionCode
 would go down, and Android refuses to install an older version over a newer
 one.
 
-### Moving from the first debug builds
+### Moving from the old app
 
-Copies installed before 0.2.0 were debug builds signed with a cloud build
-machine's key (SHA-256 `84:D2:6E:86:…:4E:9F`). 0.2.0 was signed with APK
-Signature Scheme v3 key rotation from that key to the team key
-(`apksigner sign --lineage`), so on Android 9 and newer it installs over them,
-keeps every saved case, and from then on the copy only accepts the team key.
-Later releases need nothing special. Android 8 can't rotate keys: 0.2.0
-still installs over the old copy, but the next release won't, so there first
-export the list (Ajustes → Mis expedientes → Exportar la lista), uninstall,
-install the new release and import it (Ajustes → Importar una lista).
+Up to 0.2.0 the app was "SISE Tracker" (`mx.sisetracker`), signed with another
+key. "SISE Tracker 2" installs beside it, with its own empty list, and doesn't
+touch it. To bring the cases over:
+
+1. In the old app (0.2.0): Ajustes → Mis expedientes → Exportar la lista.
+2. In the new one: Ajustes → Importar una lista. Each case loads when it's
+   opened, or in the next automatic check. Labels and notes aren't in the list:
+   copy them by hand.
+3. In the old app, turn off the automatic check and the hearing reminders, so
+   the portal isn't asked twice and notices don't come twice.
 
 ### Signing locally
 
@@ -105,6 +107,6 @@ The release build reads the same variables. Without them, `assembleRelease`
 produces an unsigned APK.
 
 ```sh
-SISE_KEYSTORE_PATH=/path/to/sise-release.jks SISE_KEYSTORE_PASSWORD=… \
-SISE_KEY_ALIAS=sise SISE_KEY_PASSWORD=… ./gradlew assembleRelease
+SISE_KEYSTORE_PATH=/path/to/sise-tracker-2.jks SISE_KEYSTORE_PASSWORD=… \
+SISE_KEY_ALIAS=sise2 SISE_KEY_PASSWORD=… ./gradlew assembleRelease
 ```

@@ -119,12 +119,13 @@ official Portal de Servicios en Línea (www.serviciosenlinea.pjf.gob.mx,
 sanctioned no-captcha route for anything beyond a small team.
 
 Builds (README "Releases"):
-- The release build (`mx.sisetracker`, R8, signed with the team key) is the
+- The release build (`mx.sisetracker2`, "SISE Tracker 2", R8, signed with the
+  team key) is the
   only one the team installs. Never hand out a debug APK as an update: it's
   signed with whatever machine built it, so Android won't install it over
   the real app, and uninstalling deletes the saved cases (backup is off,
-  hard rule 6). Debug builds install beside it as "SISE Tracker (prueba)"
-  (`mx.sisetracker.debug`).
+  hard rule 6). Debug builds install beside it as "SISE Tracker 2 (prueba)"
+  (`mx.sisetracker2.debug`).
 - The versionCode is the commit count, so never rewrite the released
   branch's history. CI checks out the full history for it.
 - R8 keeps names (`-dontobfuscate`: no crash reporting, so traces must read
@@ -132,15 +133,18 @@ Builds (README "Releases"):
   files by absolute path (`BundledFiles`), never relative to a class. A
   relative `getResourceAsStream` resolved against `kotlin/text/` in the
   first minified build.
-- The first copies were debug builds from a cloud machine; 0.2.0 rotated
-  them to the team key (v3 signature lineage), see README.
+- 0.3.0 started a new app with a new key, asked for by the user in December
+  2026, so the old one (`mx.sisetracker`, up to 0.2.0, its own key) stays
+  installed beside it with its cases. Never generate another key: an APK
+  signed with it wouldn't install over the team's copies. The README has the
+  key's fingerprint; check it before handing out an APK.
 - An APK for the team from a cloud session: only if the environment has
   `SISE_KEYSTORE_BASE64`, `SISE_KEYSTORE_PASSWORD`, `SISE_KEY_ALIAS` and
   `SISE_KEY_PASSWORD` (the same values as the GitHub secrets). Decode the
   first to a file outside the repo, point `SISE_KEYSTORE_PATH` at it, run
   `assembleRelease`, and check the signer with `apksigner verify
   --print-certs`. Without them, say so and offer a debug APK only as "SISE
-  Tracker (prueba)".
+  Tracker 2 (prueba)".
 
 ## Visual design
 
@@ -217,7 +221,8 @@ own documents. Error keeps the OAJ stylesheet's red `#B31217`.
   - Catalog cache in Room (circuits, órganos per circuit, tipos de asunto per
     órgano, tipos de procedimiento per órgano and tipo) with a fetchedAt
     timestamp.
-- applicationId `mx.sisetracker` (placeholder, may change).
+- applicationId `mx.sisetracker2` (final: changing it makes a new app). The
+  Kotlin namespace is still `mx.sisetracker`.
 - Gradle Kotlin DSL with a version catalog (`gradle/libs.versions.toml`). Use
   current stable versions of AGP, Kotlin, Compose BOM and libraries. JDK 17.
 
