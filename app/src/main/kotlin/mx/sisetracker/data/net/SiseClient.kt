@@ -1,5 +1,6 @@
 package mx.sisetracker.data.net
 
+import java.io.File
 import java.io.IOException
 import java.nio.charset.Charset
 import kotlinx.coroutines.Dispatchers
@@ -24,6 +25,9 @@ interface SiseClient {
 
     /** POSTs one of the classic ASP search forms (windows-1252). */
     suspend fun postForm(request: FormRequest): String
+
+    /** GETs a resolución's document (see `SiseUrls.secureDocument`) into [file]. */
+    suspend fun getDocument(url: String, file: File)
 }
 
 /** The portal answered with an HTTP error. */
@@ -56,6 +60,17 @@ class OkHttpSiseClient(
             Request.Builder().url(request.url).post(request.body.toRequestBody(formMediaType)),
             formPageCharset,
         )
+
+    override suspend fun getDocument(url: String, file: File): Unit =
+        queue.run {
+            withContext(Dispatchers.IO) {
+                val request = Request.Builder().url(url).header("User-Agent", userAgent()).build()
+                http.newCall(request).executeAsync().use { response ->
+                    if (!response.isSuccessful) throw SiseHttpException(response.code, url)
+                    file.outputStream().use { response.body.byteStream().copyTo(it) }
+                }
+            }
+        }
 
     private suspend fun execute(
         builder: Request.Builder,

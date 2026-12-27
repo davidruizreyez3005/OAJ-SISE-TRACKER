@@ -27,11 +27,15 @@ milestone per PR.
    órgano, label or note, sort them, and full-text search across all saved
    acuerdos.
 4. **Get notified** when a saved case has new acuerdos, and the day before
-   a hearing its case data sets.
+   a hearing its case data sets. Checks run at the hours the user picks,
+   once or twice a day or every few days, and cases that couldn't be
+   updated are reported too.
 5. **Keep your own notes.** A short label and a note per case, on the
    phone only.
 6. **Move the list.** Export the saved cases' links to a text file and
    import them on another phone.
+7. **Download a case.** One saved case as a PDF (general data, every
+   acuerdo with its full síntesis) plus its published sentencias.
 
 ## Hard rules
 
@@ -45,8 +49,12 @@ milestone per PR.
    saved responses in `sise-core/src/test/resources/fixtures/`. If a fixture you
    need is missing, say so in the issue or PR instead of guessing at markup.
 3. **Be polite to the server.** One request at a time, at least 2 s apart.
-   - Refreshes are user-triggered, plus at most one background check per day
-     (acuerdos publish at most once per business day).
+   - Refreshes are user-triggered, plus one background check per day, or two
+     at least 4 hours apart if the user chooses so (asked for by the user in
+     December 2026; acuerdos publish at most once per business day).
+   - "Descargar expediente completo" gets the síntesis and documents of the
+     one saved case the user asked for, through the same queue. Síntesis are
+     stored, so they're never asked for twice. No "download all cases".
    - Catalogs come from the bundled snapshot (`Catalogo`, see "Search flow
      in the app"); live lists load on demand only: one circuit's list in the
      background when the user picks it (once per 30 days), or one órgano's
@@ -86,6 +94,10 @@ milestone per PR.
    - Notifications show only expediente, órgano and a count (hearing
      reminders: the hearing's kind, day and time instead of the count),
      with `VISIBILITY_PRIVATE`, never síntesis text.
+   - Case text leaves the app only when the user downloads one case (asked for
+     by the user in December 2026). A dialog says first that the files stay
+     in Downloads, outside the app's lock, and may include names. The user's
+     label and note are never in them.
    - The exported list holds only the portal links ("Copiar enlace del
      portal" for every case): no acuerdos, síntesis or the user's notes.
      Notes and labels never leave the phone.
@@ -315,6 +327,22 @@ As built (`data/db` and `data/catalog` in `:app`):
   it), and Ajustes shows it with the next check's earliest time, for "it
   didn't tell me" questions. New-acuerdos notifications are grouped under
   a summary from two cases on.
+- The automatic check's schedule is `CheckSchedule` (every n days or twice a
+  day, and the hours; 8:00 by default). `DailyCheckScheduler` keeps one
+  one-time job queued for the next hour, and each run queues the next one: a
+  periodic job drifts. `minGap` still spaces checks if a job runs twice.
+- A check reports every case it couldn't update (`FailedUpdatesNotifier`: one
+  notification with expediente numbers and the reason, cleared by the next
+  clean check): failed or not-found cases, and those it didn't reach when it
+  stopped or spent its 8 minutes (WorkManager allows 10). Then the next check
+  starts with those (`CheckReport.resumeAfter`).
+- `CaseDownloader` runs as one WorkManager job per case. It re-reads the case,
+  fetches missing síntesis and each resolución's document, and writes the PDF
+  (`CasePdf`: letter size, an index, each acuerdo on its own page) to
+  `Descargas/SISE Tracker/{expediente} NEUN {neun}`; on Android 8–9 the files
+  go to the share sheet. What the portal doesn't give is marked in the PDF,
+  and it stops asking after two failures in a row. Robolectric has no
+  `PdfDocument`, so tests draw on bitmaps (`PagedDocument`).
 - App lock (off by default): the app opens locked, and locks again after
   a minute in the background (a file picker or the share sheet doesn't
   lock it). While locked, the lock screen replaces every screen, so no
@@ -672,8 +700,14 @@ The slash in `expediente` may be raw or `%2f`; both work.
   `onclick="AbrirVentana('http://sise.cjf.gob.mx/SVP/word1.aspx?arch=…&sec=…&svp=1')"`.
   Take the URL from the onclick and HTML-decode `&amp;`. Ignore the `__doPostBack`
   href.
-- The URL is cleartext `http://`. Open it in a Custom Tab or the browser; don't
-  fetch it from the app.
+- The URL is cleartext `http://`, but the same host serves it over HTTPS
+  (GlobalSign certificate, checked December 2026). "Ver documento" opens the
+  link in the browser; the case download fetches it only through
+  `SiseUrls.secureDocument` (HTTPS, that host and path only).
+- It returns the document itself, inline: for 1183/2025 a 28-page
+  `application/pdf` marked "PJF - Versión Pública", with names masked. Other
+  types are told by their first bytes (`DocumentType`); a page that isn't a
+  document is a failure.
 
 **Empty grids.** A grid with no rows shows one message cell instead
 (verbatim, 293/2026 in October 2026): `<td colspan="5">No existen Sentencias
@@ -775,6 +809,9 @@ answered in under 1 s.
     failure, and never erases stored lists because the page shows them empty;
   - skips one busy case in the daily check, and stops it after two in a row.
 - "Not found" is only real when it's fast.
+- The catalog had one change since October 2026: órgano 6207 is now "Unidad
+  de Instrucción de Conflictos Laborales del Tribunal de Disciplina
+  Judicial" (live lists replace the bundled name).
 
 ### Postback (reference only: don't use)
 

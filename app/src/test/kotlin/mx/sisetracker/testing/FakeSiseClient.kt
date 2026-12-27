@@ -1,5 +1,6 @@
 package mx.sisetracker.testing
 
+import java.io.File
 import mx.sisetracker.core.FormRequest
 import mx.sisetracker.data.net.SiseClient
 
@@ -9,6 +10,13 @@ class FakeSiseClient : SiseClient {
 
     var onGet: (url: String) -> String = { error("Unexpected GET $it") }
     var onPost: (request: FormRequest) -> String = { error("Unexpected POST $it") }
+
+    var onDocument: (url: String) -> ByteArray = { error("Unexpected document $it") }
+
+    override suspend fun getDocument(url: String, file: File) {
+        requests += "DOC $url"
+        file.writeBytes(onDocument(url))
+    }
 
     override suspend fun getPage(url: String): String {
         requests += "GET $url"

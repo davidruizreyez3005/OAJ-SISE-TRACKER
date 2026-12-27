@@ -88,6 +88,15 @@ class SearchHelpersTest {
     }
 
     @Test
+    fun `resolucion documents are fetched over HTTPS, and from their own host only`() {
+        val link = parseFound(Fixtures.load("vercaptura_1183-2025_amparo-indirecto.html")).resoluciones.single().archivoUrl.orEmpty()
+
+        assertEquals(link.replaceFirst("http://", "https://"), SiseUrls.secureDocument(link))
+        assertNull(SiseUrls.secureDocument("http://example.com/SVP/word1.aspx?arch=1"))
+        assertNull(SiseUrls.secureDocument("http://sise.cjf.gob.mx.example.com/SVP/word1.aspx?arch=1"))
+    }
+
+    @Test
     fun `circuitos URL`() {
         assertEquals(
             "https://www.dgej.cjf.gob.mx/internet/expedientes/circuitos.asp?Cir=1&Exp=1",

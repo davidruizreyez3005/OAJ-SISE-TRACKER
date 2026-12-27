@@ -34,7 +34,7 @@
         <item quantity="many">%d acuerdos nuevos</item>
         <item quantity="other">%d acuerdos nuevos</item>
     </plurals>
-    <string name="home_stat_daily">Revisión diaria</string>
+    <string name="home_stat_daily">Revisión automática</string>
     <string name="home_saved_section">Expedientes guardados</string>
     <string name="home_how_title">Cómo funciona</string>
     <string name="home_how_1">Elige el órgano y el tipo de asunto, como en el portal.</string>
@@ -225,8 +225,8 @@
     <string name="settings_section_avisos">Avisos</string>
     <string name="settings_section_catalogos">Catálogos</string>
     <string name="settings_section_diagnostico">Diagnóstico</string>
-    <string name="settings_daily_check">Revisión diaria</string>
-    <string name="settings_daily_check_help">Una vez al día, con conexión, revisa si tus expedientes guardados tienen acuerdos nuevos y te avisa.</string>
+    <string name="settings_daily_check">Revisión automática</string>
+    <string name="settings_daily_check_help">Revisa si tus expedientes guardados tienen acuerdos nuevos y te avisa. También te avisa si alguno no se pudo actualizar. Necesita conexión, y Android puede iniciarla un poco después de la hora.</string>
     <plurals name="settings_interval">
         <item quantity="one">Revisar cada día</item>
         <item quantity="many">Revisar cada %d días</item>
@@ -263,7 +263,7 @@
     <string name="notifications_prompt">Activa las notificaciones para saber cuándo tus expedientes tienen acuerdos nuevos.</string>
     <string name="notifications_allow">Permitir</string>
     <string name="notifications_off">Notificaciones desactivadas</string>
-    <string name="notifications_off_help">La revisión diaria no podrá avisarte de acuerdos nuevos.</string>
+    <string name="notifications_off_help">La revisión automática no podrá avisarte de acuerdos nuevos.</string>
     <string name="notification_channel">Acuerdos nuevos</string>
     <string name="notification_channel_description">Avisos de acuerdos nuevos en tus expedientes guardados. Solo muestran el expediente, el órgano y cuántos acuerdos hay.</string>
     <plurals name="notification_new_acuerdos">
@@ -299,7 +299,7 @@
         <item quantity="many">%d ya estaban guardados</item>
         <item quantity="other">%d ya estaban guardados</item>
     </plurals>
-    <string name="import_body">Aparecerán en Mis expedientes de inmediato. Cada uno se carga del portal al abrirlo o, uno por uno, en la próxima revisión diaria.</string>
+    <string name="import_body">Aparecerán en Mis expedientes de inmediato. Cada uno se carga del portal al abrirlo o, uno por uno, en la próxima revisión automática.</string>
     <string name="import_nothing_new">Todos ya están en Mis expedientes.</string>
     <string name="action_import">Importar</string>
     <string name="action_ok">Aceptar</string>
@@ -314,7 +314,7 @@
         <item quantity="many">Por cargar (%d)</item>
         <item quantity="other">Por cargar (%d)</item>
     </plurals>
-    <string name="home_pending_help">Importados. Cada uno se carga del portal al abrirlo o en la próxima revisión diaria.</string>
+    <string name="home_pending_help">Importados. Cada uno se carga del portal al abrirlo o en la próxima revisión automática.</string>
     <string name="home_pending_chip">Sin cargar</string>
     <string name="home_pending_loading">Cargando…</string>
     <string name="home_pending_not_found">No se encontró en el portal</string>
@@ -370,8 +370,8 @@
         <item quantity="many">%d importados cargados</item>
         <item quantity="other">%d importados cargados</item>
     </plurals>
-    <string name="settings_check_stopped">Se detuvo: %1$s Sigue en la próxima revisión.</string>
-    <string name="settings_check_next">Próxima: a partir del %1$s</string>
+    <string name="settings_check_stopped">Se detuvo: %1$s Lo intentará en la próxima revisión.</string>
+    <string name="settings_check_next">Próxima revisión: %1$s</string>
     <string name="settings_section_acerca">Acerca de</string>
     <string name="settings_version">SISE Tracker %1$s (%2$d)</string>
     <string name="settings_version_debug">Versión de prueba: se instala aparte de la app del equipo y tiene sus propios datos.</string>
@@ -393,4 +393,66 @@
         <item quantity="many">%d expedientes con acuerdos nuevos</item>
         <item quantity="other">%d expedientes con acuerdos nuevos</item>
     </plurals>
+
+    <!-- When the automatic check runs, and the cases it couldn't update. -->
+    <string name="settings_twice_daily">Dos veces al día</string>
+    <string name="settings_once_daily">Cada día</string>
+    <string name="settings_every_few_days">Cada varios días</string>
+    <string name="settings_time">Hora: %1$s</string>
+    <string name="settings_time_first">Primera: %1$s</string>
+    <string name="settings_time_second">Segunda: %1$s</string>
+    <string name="settings_times_too_close">Deja al menos 4 horas entre las dos revisiones.</string>
+    <string name="settings_check_failed">No se actualizaron: %1$s</string>
+    <string name="failed_channel">Actualizaciones fallidas</string>
+    <string name="failed_channel_description">Avisa cuando la revisión automática no pudo actualizar algún expediente. Solo muestra los números de expediente y el motivo.</string>
+    <plurals name="failed_title">
+        <item quantity="one">%d expediente no se actualizó</item>
+        <item quantity="many">%d expedientes no se actualizaron</item>
+        <item quantity="other">%d expedientes no se actualizaron</item>
+    </plurals>
+    <string name="failed_and_more">%1$s y %2$d más</string>
+    <string name="failed_reason_not_found">El portal no los encontró. Lo que ya tenías guardado sigue en la app.</string>
+    <string name="failed_next">Se intentará de nuevo en la próxima revisión.</string>
+
+    <!-- "Descargar expediente completo". -->
+    <string name="action_close">Cerrar</string>
+    <string name="download_menu">Descargar expediente completo</string>
+    <string name="download_title">Descargar expediente completo</string>
+    <string name="download_body">Crea un PDF con los datos generales, la Captura de Información, las resoluciones, los asuntos relacionados y cada acuerdo con su síntesis completa. Si hay sentencias publicadas, descarga también su versión pública.\n\nLas síntesis que falten se piden al portal una por una, así que puede tardar unos minutos. Puedes salir de la app mientras tanto.</string>
+    <string name="download_privacy">Los archivos quedan en Descargas, fuera de la app: su bloqueo no los protege, y las síntesis pueden incluir nombres de las partes. Tu etiqueta y tu nota no se incluyen.</string>
+    <string name="download_action">Descargar</string>
+    <string name="download_queued">La descarga empezará en cuanto haya conexión.</string>
+    <string name="download_running">Descargando el expediente: %1$d de %2$d consultas.</string>
+    <string name="download_done">Expediente descargado en Descargas/%1$s.</string>
+    <string name="download_done_share">Expediente descargado. Compártelo o guárdalo donde quieras.</string>
+    <plurals name="download_missing">
+        <item quantity="one">Faltó %d documento que el portal no entregó; está señalado en el PDF.</item>
+        <item quantity="many">Faltaron %d documentos que el portal no entregó; están señalados en el PDF.</item>
+        <item quantity="other">Faltaron %d documentos que el portal no entregó; están señalados en el PDF.</item>
+    </plurals>
+    <string name="download_failed">No se pudo descargar el expediente.</string>
+    <string name="download_share">Compartir o guardar</string>
+    <string name="download_open">Toca para abrir el PDF.</string>
+    <string name="download_no_viewer">No hay una app para abrir archivos PDF.</string>
+    <string name="download_ready_title">%1$s descargado</string>
+    <string name="download_channel">Descargas</string>
+
+    <!-- The case's PDF. -->
+    <string name="pdf_title">Expediente %1$s</string>
+    <string name="pdf_neun">NEUN</string>
+    <string name="pdf_occ">Control OCC</string>
+    <string name="pdf_checked">Consultado en el portal</string>
+    <string name="pdf_link">Enlace</string>
+    <string name="pdf_disclaimer">Elaborado con SISE Tracker a partir de la información pública del portal SISE. No es un documento oficial ni sustituye las constancias del expediente.</string>
+    <string name="pdf_incomplete">El portal no entregó la síntesis completa de algunos acuerdos: esos llevan solo su resumen y están señalados.</string>
+    <string name="pdf_resoluciones">Resoluciones</string>
+    <string name="pdf_document">Documento: %1$s</string>
+    <string name="pdf_document_missing">El documento no se pudo descargar. Enlace: %1$s</string>
+    <string name="pdf_relacionados">Asuntos relacionados</string>
+    <string name="pdf_captura">Captura de Información</string>
+    <string name="pdf_index">Índice de acuerdos</string>
+    <string name="pdf_index_line">No. %1$s · Auto %2$s · %3$s</string>
+    <string name="pdf_acuerdo_incomplete">Solo el resumen: el portal no entregó la síntesis completa.</string>
+    <string name="pdf_page">Página %1$d</string>
+    <string name="pdf_footer">Expediente %1$s · NEUN %2$s</string>
 </resources>

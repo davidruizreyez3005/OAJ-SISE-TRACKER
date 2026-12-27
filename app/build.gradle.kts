@@ -29,7 +29,7 @@ android {
         targetSdk = 37
         versionCode = providers.environmentVariable("SISE_VERSION_CODE").map { it.toInt() }.getOrElse(commitCount)
         // The release workflow passes the tag's version.
-        versionName = providers.environmentVariable("SISE_VERSION_NAME").getOrElse("0.2.1")
+        versionName = providers.environmentVariable("SISE_VERSION_NAME").getOrElse("0.3.0")
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 

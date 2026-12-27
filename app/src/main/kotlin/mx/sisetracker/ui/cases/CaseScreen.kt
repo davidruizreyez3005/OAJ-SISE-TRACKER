@@ -1,5 +1,7 @@
 package mx.sisetracker.ui.cases
 
+import android.content.ActivityNotFoundException
+import android.widget.Toast
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
@@ -43,6 +45,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -94,11 +97,16 @@ import mx.sisetracker.data.db.CapturaEntryEntity
 import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.CaseNoteEntity
 import mx.sisetracker.data.db.ResolucionEntity
+import mx.sisetracker.data.download.DownloadState
+import mx.sisetracker.data.download.SavedFiles
+import mx.sisetracker.data.download.openIntent
 import mx.sisetracker.ui.components.BackButton
 import mx.sisetracker.ui.components.BrandHeader
 import mx.sisetracker.ui.components.HeaderChip
 import mx.sisetracker.ui.components.IconBadge
 import mx.sisetracker.ui.components.InfoChip
+import mx.sisetracker.ui.components.MessageCard
+import mx.sisetracker.ui.components.MessageTone
 import mx.sisetracker.ui.components.NewBadge
 import mx.sisetracker.ui.components.SiseCard
 import mx.sisetracker.ui.components.SiseMotion
@@ -127,6 +135,7 @@ fun CaseScreen(
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var editingNote by rememberSaveable { mutableStateOf(false) }
+    var confirmDownload by remember { mutableStateOf(false) }
 
     val message = state.message?.let { messageText(it) }
     LaunchedEffect(state.message) {
@@ -171,6 +180,14 @@ fun CaseScreen(
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(R.string.download_menu)) },
+                                leadingIcon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
+                                onClick = {
+                                    menuOpen = false
+                                    confirmDownload = true
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.case_note_menu)) },
                                 leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
                                 onClick = {
@@ -209,6 +226,22 @@ fun CaseScreen(
                     .fillMaxSize(),
             ) {
                 CaseHeader(case, state.note, state.nextHearing, state.today, onEditNote = { editingNote = true })
+                DownloadCard(
+                    state = state.download,
+                    onOpen = { files ->
+                        try {
+                            context.startActivity(files.openIntent(context))
+                        } catch (e: ActivityNotFoundException) {
+                            Toast.makeText(context, R.string.download_no_viewer, Toast.LENGTH_LONG).show()
+                        }
+                    },
+                    onCancel = viewModel::cancelDownload,
+                    onRetry = {
+                        viewModel.onDownloadDismissed()
+                        viewModel.startDownload()
+                    },
+                    onDismiss = viewModel::onDownloadDismissed,
+                )
                 val tabs = listOf(
                     stringResource(R.string.case_tab_acuerdos, state.acuerdos.size),
                     stringResource(R.string.case_tab_resoluciones, state.resoluciones.size),
@@ -265,6 +298,31 @@ fun CaseScreen(
         )
     }
 
+    if (confirmDownload) {
+        AlertDialog(
+            onDismissRequest = { confirmDownload = false },
+            icon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
+            title = { Text(stringResource(R.string.download_title)) },
+            text = {
+                Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Text(stringResource(R.string.download_body))
+                    Text(stringResource(R.string.download_privacy), style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmDownload = false
+                        viewModel.startDownload()
+                    },
+                ) { Text(stringResource(R.string.download_action)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmDownload = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
+        )
+    }
+
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },
@@ -294,6 +352,54 @@ private fun messageText(message: CaseMessage): String = when (message) {
     }
     CaseMessage.NotFoundOnPortal -> stringResource(R.string.case_not_found_on_portal)
     is CaseMessage.Failed -> portalErrorText(message.error, message.location)
+}
+
+/** Under the header while the case downloads, and until its result is dismissed. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun DownloadCard(
+    state: DownloadState,
+    onOpen: (SavedFiles) -> Unit,
+    onCancel: () -> Unit,
+    onRetry: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
+    val icon = painterResource(R.drawable.ic_download)
+    when (state) {
+        DownloadState.Idle -> Unit
+        DownloadState.Queued -> MessageCard(stringResource(R.string.download_queued), modifier, icon = icon) {
+            TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+        }
+        is DownloadState.Running -> {
+            val (done, total) = state.progress
+            MessageCard(stringResource(R.string.download_running, done, total), modifier, icon = icon) {
+                LinearProgressIndicator(progress = { done.toFloat() / total.coerceAtLeast(1) }, modifier = Modifier.fillMaxWidth())
+                TextButton(onClick = onCancel) { Text(stringResource(R.string.action_cancel)) }
+            }
+        }
+        is DownloadState.Finished -> {
+            val folder = state.files.folder
+            val text = listOfNotNull(
+                if (folder != null) stringResource(R.string.download_done, folder) else stringResource(R.string.download_done_share),
+                if (state.missing > 0) pluralStringResource(R.plurals.download_missing, state.missing, state.missing) else null,
+            )
+            MessageCard(text.joinToString("\n"), modifier, icon = icon) {
+                FlowRow {
+                    TextButton(onClick = { onOpen(state.files) }) {
+                        Text(stringResource(if (folder != null) R.string.action_open else R.string.download_share))
+                    }
+                    TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+                }
+            }
+        }
+        DownloadState.Failed -> MessageCard(stringResource(R.string.download_failed), modifier, tone = MessageTone.ERROR) {
+            FlowRow {
+                TextButton(onClick = onRetry) { Text(stringResource(R.string.action_retry)) }
+                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_close)) }
+            }
+        }
+    }
 }
 
 private val checkedFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")

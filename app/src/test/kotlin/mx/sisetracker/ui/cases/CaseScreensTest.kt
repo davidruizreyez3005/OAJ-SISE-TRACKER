@@ -259,8 +259,8 @@ class CaseScreensTest {
         )
         compose.setContent { SiseTrackerTheme { SettingsScreen(onBack = {}, viewModel = viewModel) } }
 
-        waitForText("Revisión diaria")
-        compose.onNodeWithText("Revisar cada día").assertExists()
+        waitForText("Revisión automática")
+        compose.onNodeWithText("Cada día").assertExists()
         compose.onRoot().saveScreenshot("settings_light")
         compose.onNodeWithText("Actualizar catálogos").performScrollTo().performClick()
         waitForText("Catálogos borrados. Se cargarán de nuevo al usarlos.")

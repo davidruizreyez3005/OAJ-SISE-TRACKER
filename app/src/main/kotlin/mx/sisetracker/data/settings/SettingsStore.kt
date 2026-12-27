@@ -10,11 +10,13 @@ import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import java.time.LocalTime
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
+import mx.sisetracker.data.check.CheckSchedule
 
 val Context.settingsDataStore: DataStore<Preferences> by preferencesDataStore(name = "settings")
 
@@ -37,7 +39,7 @@ data class CrawlStatus(
     enum class State { IDLE, RUNNING, WAITING, FINISHED, STOPPED }
 }
 
-/** What the last background check did, for Ajustes: counts only, no case text. */
+/** What the last background check did, for Ajustes: counts and expediente numbers, no case text. */
 @Serializable
 data class CheckReport(
     val startedAt: Long,
@@ -50,8 +52,12 @@ data class CheckReport(
     val notified: Int,
     /** Imported links it loaded. */
     val loaded: Int = 0,
-    /** A PortalError name, when a connection failure stopped it early. */
+    /** A PortalError name, when a failure stopped it early. */
     val error: String? = null,
+    /** Expedientes it couldn't update, those it didn't get to included. */
+    val failed: List<String> = emptyList(),
+    /** The last case it tried (NEUN), when it ended early: the next check starts after it. */
+    val resumeAfter: String? = null,
 )
 
 /** How "Mis expedientes" orders the saved cases. */
@@ -66,13 +72,22 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         prefs[RECENT_ORGANOS]?.let(::decodeRecents).orEmpty()
     }
 
-    /** The once-a-day background check for new acuerdos (on by default). */
+    /** The scheduled background check for new acuerdos (on by default). */
     val dailyCheckEnabled: Flow<Boolean> = dataStore.data.map { it[DAILY_CHECK] ?: true }
 
-    /** Days between background checks, 1 to 7. */
-    val checkIntervalDays: Flow<Int> = dataStore.data.map {
-        (it[CHECK_INTERVAL_DAYS] ?: 1).coerceIn(MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS)
+    /** When the background check runs: once a day at 8:00 unless the user changed it. */
+    val checkSchedule: Flow<CheckSchedule> = dataStore.data.map { prefs ->
+        CheckSchedule(
+            everyDays = (prefs[CHECK_INTERVAL_DAYS] ?: 1).coerceIn(MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS),
+            twiceDaily = prefs[CHECK_TWICE_DAILY] ?: false,
+            first = prefs[CHECK_TIME_1].toTime(CheckSchedule.DEFAULT_FIRST),
+            second = prefs[CHECK_TIME_2].toTime(CheckSchedule.DEFAULT_SECOND),
+        )
     }
+
+    /** A stored minute of the day. */
+    private fun Int?.toTime(default: LocalTime): LocalTime =
+        this?.takeIf { it in 0 until 24 * 60 }?.let { LocalTime.of(it / 60, it % 60) } ?: default
 
     /** When the last background check started (epoch millis). */
     val lastBackgroundCheckAt: Flow<Long?> = dataStore.data.map { it[LAST_BACKGROUND_CHECK] }
@@ -163,8 +178,13 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[DAILY_CHECK] = enabled }
     }
 
-    suspend fun setCheckIntervalDays(days: Int) {
-        dataStore.edit { it[CHECK_INTERVAL_DAYS] = days.coerceIn(MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS) }
+    suspend fun setCheckSchedule(schedule: CheckSchedule) {
+        dataStore.edit {
+            it[CHECK_INTERVAL_DAYS] = schedule.everyDays.coerceIn(MIN_INTERVAL_DAYS, MAX_INTERVAL_DAYS)
+            it[CHECK_TWICE_DAILY] = schedule.twiceDaily
+            it[CHECK_TIME_1] = schedule.first.toSecondOfDay() / 60
+            it[CHECK_TIME_2] = schedule.second.toSecondOfDay() / 60
+        }
     }
 
     suspend fun setLastBackgroundCheckAt(time: Long) {
@@ -205,6 +225,9 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val RECENT_ORGANOS = stringPreferencesKey("recent_organos")
         private val DAILY_CHECK = booleanPreferencesKey("daily_check")
         private val CHECK_INTERVAL_DAYS = intPreferencesKey("check_interval_days")
+        private val CHECK_TWICE_DAILY = booleanPreferencesKey("check_twice_daily")
+        private val CHECK_TIME_1 = intPreferencesKey("check_time_1")
+        private val CHECK_TIME_2 = intPreferencesKey("check_time_2")
         private val LAST_BACKGROUND_CHECK = longPreferencesKey("last_background_check")
         private val NOTIFICATION_PROMPT_DISMISSED = booleanPreferencesKey("notification_prompt_dismissed")
         private val CAPTURE = booleanPreferencesKey("capture_catalog_pages")

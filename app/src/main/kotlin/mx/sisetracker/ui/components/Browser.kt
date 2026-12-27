@@ -11,7 +11,8 @@ import mx.sisetracker.R
 
 /**
  * Opens a link in a Custom Tab (or the browser). Used for the resolución
- * documents, which are cleartext http:// links the app must never fetch itself.
+ * documents, whose links are cleartext http://: the app itself only fetches
+ * them over HTTPS (see `SiseUrls.secureDocument`).
  */
 fun Context.openInBrowser(url: String, @ColorInt toolbarColor: Int) {
     val intent = CustomTabsIntent.Builder()

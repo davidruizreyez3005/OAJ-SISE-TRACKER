@@ -12,6 +12,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.filter
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -28,6 +30,8 @@ import mx.sisetracker.data.db.CapturaEntryEntity
 import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.CaseNoteEntity
 import mx.sisetracker.data.db.ResolucionEntity
+import mx.sisetracker.data.download.CaseDownloads
+import mx.sisetracker.data.download.DownloadState
 import mx.sisetracker.data.net.PortalError
 import mx.sisetracker.data.net.PortalResult
 import mx.sisetracker.data.net.portalCall
@@ -60,6 +64,8 @@ data class CaseUiState(
     val refreshing: Boolean = false,
     val message: CaseMessage? = null,
     val deleted: Boolean = false,
+    /** "Descargar expediente completo": idle unless it's running, or ended during this visit. */
+    val download: DownloadState = DownloadState.Idle,
 )
 
 private data class VisitState(
@@ -67,6 +73,8 @@ private data class VisitState(
     val refreshing: Boolean = false,
     val message: CaseMessage? = null,
     val deleted: Boolean = false,
+    /** A download ran while the screen was open, so its end is worth showing. */
+    val followedDownload: Boolean = false,
 )
 
 /**
@@ -76,6 +84,7 @@ private data class VisitState(
 class CaseViewModel(
     private val neun: String,
     private val cases: CaseRepository,
+    private val downloads: CaseDownloads? = null,
     private val today: () -> LocalDate = { LocalDate.now(ZoneId.systemDefault()) },
 ) : ViewModel() {
     private val visit = MutableStateFlow(VisitState())
@@ -101,7 +110,13 @@ class CaseViewModel(
     }
 
     val state: StateFlow<CaseUiState> =
-        combine(stored, cases.observeNote(neun), cases.observeSavedNeuns(), visit) { stored, note, saved, visit ->
+        combine(
+            stored,
+            cases.observeNote(neun),
+            cases.observeSavedNeuns(),
+            visit,
+            downloads?.observe(neun) ?: flowOf(DownloadState.Idle),
+        ) { stored, note, saved, visit, download ->
             stored.copy(
                 note = note,
                 savedNeuns = saved,
@@ -109,6 +124,7 @@ class CaseViewModel(
                 refreshing = visit.refreshing,
                 message = visit.message,
                 deleted = visit.deleted,
+                download = if (download.isActive || visit.followedDownload) download else DownloadState.Idle,
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), CaseUiState())
 
@@ -118,6 +134,26 @@ class CaseViewModel(
             visit.update { it.copy(newOrdenes = it.newOrdenes + unseen) }
             cases.markSeen(neun)
         }
+        viewModelScope.launch {
+            downloads?.observe(neun)?.filter { it.isActive }?.collect {
+                visit.update { it.copy(followedDownload = true) }
+            }
+        }
+    }
+
+    private val DownloadState.isActive: Boolean get() = this is DownloadState.Queued || this is DownloadState.Running
+
+    /** The whole case as files, only when the user asks: it goes on in the background. */
+    fun startDownload() {
+        downloads?.start(neun)
+    }
+
+    fun cancelDownload() {
+        downloads?.cancel(neun)
+    }
+
+    fun onDownloadDismissed() {
+        visit.update { it.copy(followedDownload = false) }
     }
 
     fun refresh() {
@@ -160,7 +196,7 @@ class CaseViewModel(
     companion object {
         val Factory = viewModelFactory {
             initializer {
-                CaseViewModel(createSavedStateHandle().toRoute<CaseRoute>().neun, this.container.caseRepository)
+                CaseViewModel(createSavedStateHandle().toRoute<CaseRoute>().neun, this.container.caseRepository, this.container.caseDownloads)
             }
         }
     }

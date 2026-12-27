@@ -6,16 +6,21 @@ import androidx.work.WorkManager
 import java.io.File
 import java.util.concurrent.TimeUnit
 import mx.sisetracker.data.capture.CaptureStore
+import mx.sisetracker.data.capture.DownloadsSaver
 import mx.sisetracker.data.cases.CaseRepository
+import mx.sisetracker.data.catalog.CatalogDatabase
+import mx.sisetracker.data.catalog.CatalogRepository
 import mx.sisetracker.data.check.DailyCheck
 import mx.sisetracker.data.check.DailyCheckScheduler
+import mx.sisetracker.data.check.SystemFailedUpdatesNotifier
 import mx.sisetracker.data.check.SystemNewAcuerdosNotifier
 import mx.sisetracker.data.crawl.CatalogCrawl
 import mx.sisetracker.data.crawl.CatalogCrawlScheduler
-import mx.sisetracker.data.capture.DownloadsSaver
-import mx.sisetracker.data.catalog.CatalogDatabase
-import mx.sisetracker.data.catalog.CatalogRepository
 import mx.sisetracker.data.db.SiseDatabase
+import mx.sisetracker.data.download.CaseDownloader
+import mx.sisetracker.data.download.CaseDownloads
+import mx.sisetracker.data.download.CasePdf
+import mx.sisetracker.data.download.WorkManagerCaseDownloads
 import mx.sisetracker.data.hearings.HearingReminderScheduler
 import mx.sisetracker.data.hearings.HearingReminders
 import mx.sisetracker.data.hearings.SystemHearingNotifier
@@ -81,7 +86,13 @@ class AppContainer(private val app: Application) {
     val settings: SettingsStore by lazy { SettingsStore(app.settingsDataStore) }
 
     val dailyCheck: DailyCheck by lazy {
-        DailyCheck(caseRepository, settings, SystemNewAcuerdosNotifier(app), afterCheck = hearingReminders::update)
+        DailyCheck(
+            caseRepository,
+            settings,
+            SystemNewAcuerdosNotifier(app),
+            SystemFailedUpdatesNotifier(app),
+            afterCheck = hearingReminders::update,
+        )
     }
 
     /** Local reminders the day before hearings: no portal requests. */
@@ -106,6 +117,12 @@ class AppContainer(private val app: Application) {
     }
 
     val downloadsSaver: DownloadsSaver by lazy { DownloadsSaver(app) }
+
+    val caseDownloader: CaseDownloader by lazy {
+        CaseDownloader(caseRepository, siseClient, CasePdf(app.resources), dir = File(app.cacheDir, "shared"))
+    }
+
+    val caseDownloads: CaseDownloads by lazy { WorkManagerCaseDownloads { WorkManager.getInstance(app) } }
 
     val caseListTransfer: CaseListTransfer by lazy {
         CaseListTransfer(app, caseRepository, shareDir = File(app.cacheDir, "shared"))

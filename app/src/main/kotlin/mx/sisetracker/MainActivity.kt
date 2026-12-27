@@ -118,7 +118,8 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             container.dailyCheckScheduler.apply(
                 enabled = container.settings.dailyCheckEnabled.first(),
-                intervalDays = container.settings.checkIntervalDays.first(),
+                schedule = container.settings.checkSchedule.first(),
+                lastRunAt = container.settings.lastBackgroundCheckAt.first(),
                 replace = false,
             )
         }

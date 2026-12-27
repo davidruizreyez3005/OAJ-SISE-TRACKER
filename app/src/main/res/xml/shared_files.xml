@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Only the diagnostics zip of catalog pages and the exported list of links are ever shared. -->
+<!-- Only the diagnostics zip of catalog pages, the exported list of links and, on Android 8 and 9, a case the user downloaded are ever shared. -->
 <paths>
     <cache-path name="shared" path="shared/" />
 </paths>

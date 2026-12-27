@@ -17,6 +17,8 @@ import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalTime
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import mx.sisetracker.BuildConfig
@@ -28,11 +30,16 @@ import mx.sisetracker.data.capture.DownloadsSaver
 import mx.sisetracker.data.cases.CaseRepository
 import mx.sisetracker.data.cases.ImportPreview
 import mx.sisetracker.data.catalog.CatalogRepository
+import mx.sisetracker.data.check.CheckSchedule
 import mx.sisetracker.data.check.DailyCheckScheduler
 import mx.sisetracker.data.crawl.CatalogCrawlScheduler
 import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.CaseSummary
 import mx.sisetracker.data.db.SiseDatabase
+import mx.sisetracker.data.download.CaseDownloads
+import mx.sisetracker.data.download.DownloadProgress
+import mx.sisetracker.data.download.DownloadState
+import mx.sisetracker.data.download.SavedFiles
 import mx.sisetracker.data.lookup.LookupRepository
 import mx.sisetracker.data.settings.CaseSort
 import mx.sisetracker.data.settings.CheckReport
@@ -253,6 +260,87 @@ class SavedListScreensTest {
         compose.onNodeWithText("SISE Tracker ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").performScrollTo()
         compose.onRoot().saveScreenshot("settings_about_light")
         assertEquals(0, client.requests.size)
+    }
+
+    @Test
+    fun `downloading a case explains itself, shows its progress and where the files are`() {
+        runBlocking { repository.save(url, page) }
+        val download = MutableStateFlow<DownloadState>(DownloadState.Idle)
+        var started = 0
+        val downloads = object : CaseDownloads {
+            override fun observe(neun: String) = download
+
+            override fun start(neun: String) {
+                started++
+                download.value = DownloadState.Running(DownloadProgress(5, 21))
+            }
+
+            override fun cancel(neun: String) {
+                download.value = DownloadState.Idle
+            }
+        }
+        val viewModel = CaseViewModel(neun, repository, downloads, today = { today })
+        compose.setContent {
+            SiseTrackerTheme {
+                CaseScreen(onBack = {}, onOpenAcuerdo = {}, onSearchRelated = {}, onOpenCase = {}, viewModel = viewModel)
+            }
+        }
+        waitForText("No. 28")
+
+        compose.onNodeWithContentDescription("Más opciones").performClick()
+        compose.onNodeWithText("Descargar expediente completo").performClick()
+        waitForText("Los archivos quedan en Descargas", substring = true)
+        assertEquals(0, started)
+        compose.onNodeWithText("Descargar").performClick()
+
+        waitForText("Descargando el expediente: 5 de 21 consultas.")
+        compose.onRoot().saveScreenshot("case_download_running_light")
+        download.value = DownloadState.Finished(SavedFiles(listOf("content://x"), "SISE Tracker/1183-2025 NEUN 40612904"), missing = 1)
+        waitForText("Faltó 1 documento", substring = true)
+        compose.onRoot().saveScreenshot("case_download_done_light")
+        compose.onNodeWithText("Cerrar").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Cerrar")).fetchSemanticsNodes().isEmpty() }
+        assertEquals(1, started)
+        assertEquals(0, client.requests.size)
+    }
+
+    @Test
+    fun `the check can be set to twice a day, with a time for each`() {
+        val context = RuntimeEnvironment.getApplication()
+        WorkManagerTestInitHelper.initializeTestWorkManager(context)
+        runBlocking {
+            settings.setLastCheckReport(
+                CheckReport(1_764_590_520_000, 1_764_590_580_000, total = 3, checked = 1, notified = 0, error = "BUSY", failed = listOf("1183/2025", "293/2026")),
+            )
+        }
+        val viewModel = SettingsViewModel(
+            settings,
+            DailyCheckScheduler { WorkManager.getInstance(context) },
+            CatalogRepository(FakeCatalogDao(), client),
+            CaptureStore(File(context.cacheDir, "captures-test"), File(context.cacheDir, "shared-test"), settings, "test"),
+            CatalogCrawlScheduler { WorkManager.getInstance(context) },
+            DownloadsSaver(context),
+            CaseListTransfer(context, repository, File(context.cacheDir, "shared-test")),
+        )
+        compose.setContent { SiseTrackerTheme { SettingsScreen(onBack = {}, viewModel = viewModel) } }
+
+        waitForText("Hora: 8:00")
+        compose.onNodeWithText("No se actualizaron: 1183/2025, 293/2026").assertExists()
+        compose.onNodeWithText("Dos veces al día").performClick()
+        waitForText("Primera: 8:00")
+        compose.onNodeWithText("Segunda: 18:00").assertExists()
+        compose.onRoot().saveScreenshot("settings_schedule_light")
+        assertEquals(CheckSchedule(twiceDaily = true), runBlocking { settings.checkSchedule.first() })
+        val work = WorkManager.getInstance(context).getWorkInfosForUniqueWork(DailyCheckScheduler.WORK_NAME).get()
+        assertEquals(1, work.size)
+
+        compose.onNodeWithText("Segunda: 18:00").performClick()
+        waitForText("Aceptar")
+        compose.onNodeWithText("Cancelar").performClick()
+
+        compose.runOnIdle { viewModel.onScheduleChange(CheckSchedule(twiceDaily = true, second = LocalTime.of(9, 0))) }
+        waitForText("Deja al menos 4 horas entre las dos revisiones.")
+        assertEquals(CheckSchedule(twiceDaily = true), runBlocking { settings.checkSchedule.first() })
     }
 
     @Test

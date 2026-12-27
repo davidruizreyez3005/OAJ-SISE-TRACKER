@@ -21,4 +21,15 @@ object SiseUrls {
      */
     fun circuitos(circuito: String): String =
         "https://$HOST/internet/expedientes/circuitos.asp?Cir=${QueryString.encode(Circuitos.portalCir(circuito))}&Exp=1"
+
+    private const val DOCUMENTS_HOST = "sise.cjf.gob.mx"
+    private val documentUrl = Regex("^https?://${Regex.escape(DOCUMENTS_HOST)}/SVP/word1\\.aspx\\?", RegexOption.IGNORE_CASE)
+
+    /**
+     * A resolución's document over HTTPS. The case page links it as
+     * cleartext `http://`, but the same host serves it with TLS too. Null
+     * for any other address, which the app must not fetch.
+     */
+    fun secureDocument(url: String): String? =
+        url.takeIf { documentUrl.containsMatchIn(it) }?.let { "https://" + it.substringAfter("://") }
 }

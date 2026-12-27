@@ -4,12 +4,17 @@ import android.Manifest
 import android.app.Notification
 import android.app.NotificationManager
 import androidx.core.app.NotificationCompat
+import androidx.work.ExistingPeriodicWorkPolicy
 import androidx.work.NetworkType
+import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import java.io.IOException
 import java.net.SocketTimeoutException
+import java.time.LocalDateTime
+import java.time.LocalTime
+import java.time.ZoneId
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -151,7 +156,7 @@ class DailyCheckTest {
     @Test
     fun `the interval setting spaces checks further`() = runTest {
         repository.save(url, page)
-        settings.setCheckIntervalDays(3)
+        settings.setCheckSchedule(CheckSchedule(everyDays = 3))
         check.run()
         now += TimeUnit.DAYS.toMillis(2)
 
@@ -238,22 +243,120 @@ class DailyCheckTest {
     }
 
     @Test
-    fun `the schedule needs a network, runs every interval and can be turned off`() {
+    fun `a check twice a day can run again in the afternoon`() = runTest {
+        repository.save(url, page)
+        settings.setCheckSchedule(CheckSchedule(twiceDaily = true))
+        check.run()
+        now += TimeUnit.HOURS.toMillis(10)
+
+        assertEquals(DailyCheck.Outcome.Done(checkedCases = 1, notifiedCases = 0), check.run())
+        now += TimeUnit.HOURS.toMillis(2)
+        assertEquals(DailyCheck.Outcome.Skipped, check.run())
+    }
+
+    private suspend fun saveThree(): List<String> {
+        listOf("293/2026" to "2", "294/2026" to "3").forEach { (expediente, id) ->
+            repository.save(CaseUrl("11", "18", expediente, "0"), page.copy(neun = id, expediente = expediente))
+        }
+        repository.save(url, page)
+        return repository.getCases().map { it.expediente }
+    }
+
+    private fun checkWithFailures(failures: MutableList<Pair<List<String>, PortalError?>>) =
+        DailyCheck(repository, settings, { _, _ -> }, { expedientes, error -> failures += expedientes to error }, now = { now })
+
+    @Test
+    fun `cases that couldn't be updated are reported, a clean check clears the notice`() = runTest {
+        repository.save(url, page)
+        repository.save(CaseUrl("11", "18", "293/2026", "0"), page.copy(neun = "2", expediente = "293/2026"))
+        val failures = mutableListOf<Pair<List<String>, PortalError?>>()
+        client.onGet = { if ("293/2026" in it) Fixtures.load(Fixtures.CASE_NOT_FOUND) else Fixtures.load(Fixtures.CASE_1183) }
+
+        checkWithFailures(failures).run()
+        assertEquals(listOf(listOf("293/2026") to null), failures)
+        assertEquals(listOf("293/2026"), settings.lastCheckReport.first()?.failed)
+
+        repository.delete("2")
+        now += TimeUnit.DAYS.toMillis(1)
+        checkWithFailures(failures).run()
+        assertEquals(emptyList<String>() to null, failures.last())
+    }
+
+    @Test
+    fun `a stopped check reports the cases it didn't reach, and the next one starts with them`() = runTest {
+        val expedientes = saveThree()
+        val failures = mutableListOf<Pair<List<String>, PortalError?>>()
+        client.onGet = { throw PortalBusyException("slow") }
+
+        checkWithFailures(failures).run()
+        assertEquals(expedientes.toSet(), failures.single().first.toSet())
+        assertEquals(PortalError.BUSY, failures.single().second)
+
+        client.requests.clear()
+        now += TimeUnit.DAYS.toMillis(1)
+        checkWithFailures(failures).run()
+        assertTrue(expedientes[2] in client.requests.first())
+    }
+
+    @Test
+    fun `a check that runs out of time leaves the rest for the next one`() = runTest {
+        saveThree()
+        client.onGet = {
+            now += DailyCheck.BUDGET_MILLIS
+            throw SiseHttpException(500, it)
+        }
+
+        assertEquals(DailyCheck.Outcome.OutOfTime, check.run())
+        assertEquals(1, client.requests.size)
+        assertEquals(3, settings.lastCheckReport.first()?.failed?.size)
+    }
+
+    @Test
+    fun `the failure notice shows expedientes and the reason, privately, and goes away`() {
+        val context = RuntimeEnvironment.getApplication()
+        shadowOf(context).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
+        val notifier = SystemFailedUpdatesNotifier(context)
+
+        notifier.notifyFailedUpdates(listOf("1183/2025", "293/2026"), PortalError.BUSY)
+
+        val manager = shadowOf(context.getSystemService(NotificationManager::class.java))
+        val notification = manager.allNotifications.single()
+        assertEquals("2 expedientes no se actualizaron", notification.extras.getString(NotificationCompat.EXTRA_TITLE))
+        assertEquals("1183/2025, 293/2026", notification.extras.getCharSequence(NotificationCompat.EXTRA_TEXT).toString())
+        assertTrue("saturado" in notification.extras.getCharSequence(NotificationCompat.EXTRA_BIG_TEXT).toString())
+        assertEquals(NotificationCompat.VISIBILITY_PRIVATE, notification.visibility)
+
+        notifier.notifyFailedUpdates(emptyList(), null)
+        assertTrue(manager.allNotifications.isEmpty())
+    }
+
+    @Test
+    fun `the check is queued for its hour, needs a network, replaces the old periodic job and can be turned off`() {
         val context = RuntimeEnvironment.getApplication()
         WorkManagerTestInitHelper.initializeTestWorkManager(context)
         val workManager = WorkManager.getInstance(context)
-        val scheduler = DailyCheckScheduler { workManager }
+        val zone = ZoneId.of("America/Mexico_City")
+        val sevenThirty = LocalDateTime.of(2027, 1, 4, 7, 30).atZone(zone).toInstant().toEpochMilli()
+        val scheduler = DailyCheckScheduler(zone = { zone }, now = { sevenThirty }) { workManager }
+        fun work(name: String) = workManager.getWorkInfosForUniqueWork(name).get()
+        workManager.enqueueUniquePeriodicWork(
+            "daily_check",
+            ExistingPeriodicWorkPolicy.KEEP,
+            PeriodicWorkRequestBuilder<DailyCheckWorker>(1, TimeUnit.DAYS).setInitialDelay(1, TimeUnit.DAYS).build(),
+        ).result.get()
 
-        scheduler.apply(enabled = true, intervalDays = 2, replace = false)
-        val info = workManager.getWorkInfosForUniqueWork(DailyCheckScheduler.WORK_NAME).get().single()
+        scheduler.apply(enabled = true, CheckSchedule(first = LocalTime.of(8, 0)), lastRunAt = null, replace = false)
+        val info = work(DailyCheckScheduler.WORK_NAME).single()
         assertEquals(WorkInfo.State.ENQUEUED, info.state)
         assertEquals(NetworkType.CONNECTED, info.constraints.requiredNetworkType)
-        assertEquals(TimeUnit.DAYS.toMillis(2), info.periodicityInfo?.repeatIntervalMillis)
+        assertEquals(TimeUnit.MINUTES.toMillis(30), info.initialDelayMillis)
+        assertEquals(WorkInfo.State.CANCELLED, work("daily_check").single().state)
 
-        scheduler.apply(enabled = false, intervalDays = 2, replace = true)
-        assertEquals(
-            WorkInfo.State.CANCELLED,
-            workManager.getWorkInfosForUniqueWork(DailyCheckScheduler.WORK_NAME).get().single().state,
-        )
+        // Opening the app again keeps it.
+        scheduler.apply(enabled = true, CheckSchedule(first = LocalTime.of(8, 0)), lastRunAt = null, replace = false)
+        assertEquals(info.id, work(DailyCheckScheduler.WORK_NAME).single().id)
+
+        scheduler.apply(enabled = false, CheckSchedule(), lastRunAt = null, replace = true)
+        assertEquals(WorkInfo.State.CANCELLED, work(DailyCheckScheduler.WORK_NAME).single().state)
     }
 }

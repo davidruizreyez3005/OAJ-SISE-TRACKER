@@ -6,6 +6,8 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import java.io.File
+import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,10 +17,10 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import mx.sisetracker.container
-import java.io.File
 import mx.sisetracker.data.capture.CaptureStore
-import mx.sisetracker.data.catalog.CatalogRepository
 import mx.sisetracker.data.capture.DownloadsSaver
+import mx.sisetracker.data.catalog.CatalogRepository
+import mx.sisetracker.data.check.CheckSchedule
 import mx.sisetracker.data.check.DailyCheckScheduler
 import mx.sisetracker.data.crawl.CatalogCrawlScheduler
 import mx.sisetracker.data.settings.CheckReport
@@ -29,7 +31,9 @@ import mx.sisetracker.data.transfer.CaseListTransfer
 data class SettingsUiState(
     val loaded: Boolean = false,
     val dailyCheck: Boolean = true,
-    val intervalDays: Int = 1,
+    val schedule: CheckSchedule = CheckSchedule(),
+    /** When the next check is due; Android may start it later. */
+    val nextCheck: LocalDateTime? = null,
     /** What the last background check did; null before the first. */
     val lastCheck: CheckReport? = null,
     val hearingReminders: Boolean = true,
@@ -48,12 +52,21 @@ sealed interface SettingsMessage {
     data object SaveFailed : SettingsMessage
 
     data object NothingToExport : SettingsMessage
+
+    /** The two daily checks need [CheckSchedule.MIN_APART] between them. */
+    data object TimesTooClose : SettingsMessage
 }
 
 /** A file for the share sheet or the "save as" picker, with its type. */
 data class OutgoingFile(val file: File, val mimeType: String)
 
-private data class CheckPrefs(val enabled: Boolean, val days: Int, val report: CheckReport?, val cleared: Boolean)
+private data class CheckPrefs(
+    val enabled: Boolean,
+    val schedule: CheckSchedule,
+    val lastRunAt: Long?,
+    val report: CheckReport?,
+    val cleared: Boolean,
+)
 
 class SettingsViewModel(
     private val settings: SettingsStore,
@@ -81,7 +94,14 @@ class SettingsViewModel(
 
     val state: StateFlow<SettingsUiState> =
         combine(
-            combine(settings.dailyCheckEnabled, settings.checkIntervalDays, settings.lastCheckReport, catalogsCleared, ::CheckPrefs),
+            combine(
+                settings.dailyCheckEnabled,
+                settings.checkSchedule,
+                settings.lastBackgroundCheckAt,
+                settings.lastCheckReport,
+                catalogsCleared,
+                ::CheckPrefs,
+            ),
             combine(settings.hearingReminders, settings.appLock, ::Pair),
             combine(settings.captureEnabled, captureCount, ::Pair),
             combine(settings.crawlEnabled, settings.crawlStatus, ::Pair),
@@ -89,7 +109,8 @@ class SettingsViewModel(
             SettingsUiState(
                 loaded = true,
                 dailyCheck = check.enabled,
-                intervalDays = check.days,
+                schedule = check.schedule,
+                nextCheck = scheduler.nextRunAt(check.schedule, check.lastRunAt).takeIf { check.enabled },
                 lastCheck = check.report,
                 hearingReminders = reminders,
                 appLock = lock,
@@ -202,7 +223,7 @@ class SettingsViewModel(
     fun onDailyCheckChange(enabled: Boolean) {
         viewModelScope.launch {
             settings.setDailyCheckEnabled(enabled)
-            scheduler.apply(enabled, settings.checkIntervalDays.first(), replace = true)
+            scheduler.apply(enabled, settings.checkSchedule.first(), settings.lastBackgroundCheckAt.first(), replace = true)
         }
     }
 
@@ -215,10 +236,15 @@ class SettingsViewModel(
         viewModelScope.launch { settings.setAppLock(enabled) }
     }
 
-    fun onIntervalChange(days: Int) {
+    /** How often and at what time to check; two daily checks too close to each other aren't accepted. */
+    fun onScheduleChange(schedule: CheckSchedule) {
+        if (!schedule.timesAreApart) {
+            _message.value = SettingsMessage.TimesTooClose
+            return
+        }
         viewModelScope.launch {
-            settings.setCheckIntervalDays(days)
-            scheduler.apply(settings.dailyCheckEnabled.first(), days, replace = true)
+            settings.setCheckSchedule(schedule)
+            scheduler.apply(settings.dailyCheckEnabled.first(), schedule, settings.lastBackgroundCheckAt.first(), replace = true)
         }
     }
 

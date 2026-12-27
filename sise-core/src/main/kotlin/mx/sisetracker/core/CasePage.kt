@@ -73,7 +73,7 @@ data class Resolucion(
     val neun: String,
     val fechaIngreso: LocalDate,
     val tema: String,
-    /** Cleartext `http://` document link: open it in the browser, never fetch it. */
+    /** Cleartext `http://` document link: open it in the browser, or fetch it only through [SiseUrls.secureDocument]. */
     val archivoUrl: String?,
 )
 

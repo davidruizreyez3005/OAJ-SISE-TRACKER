@@ -4,6 +4,7 @@ import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
 import android.provider.MediaStore
 import androidx.annotation.RequiresApi
 import java.io.File
@@ -23,21 +24,27 @@ class DownloadsSaver(private val context: Context) {
 
     /** Copies [file] into Downloads under its own name; false if that failed. */
     @RequiresApi(Build.VERSION_CODES.Q)
-    suspend fun saveToDownloads(file: File, mimeType: String = MIME_TYPE): Boolean = withContext(Dispatchers.IO) {
+    suspend fun saveToDownloads(file: File, mimeType: String = MIME_TYPE): Boolean =
+        saveToDownloads(file, mimeType, folder = null) != null
+
+    /** Copies [file] into Downloads, inside [folder] if given; returns where it is, or null if that failed. */
+    @RequiresApi(Build.VERSION_CODES.Q)
+    suspend fun saveToDownloads(file: File, mimeType: String, folder: String?): Uri? = withContext(Dispatchers.IO) {
         val resolver = context.contentResolver
         val values = ContentValues().apply {
             put(MediaStore.Downloads.DISPLAY_NAME, file.name)
             put(MediaStore.Downloads.MIME_TYPE, mimeType)
+            if (folder != null) put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$folder")
             put(MediaStore.Downloads.IS_PENDING, 1)
         }
-        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@withContext false
+        val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values) ?: return@withContext null
         try {
             copy(file, uri)
             resolver.update(uri, ContentValues().apply { put(MediaStore.Downloads.IS_PENDING, 0) }, null, null)
-            true
+            uri
         } catch (e: IOException) {
             resolver.delete(uri, null, null)
-            false
+            null
         }
     }
 

@@ -5,6 +5,7 @@ import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -31,11 +32,14 @@ import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarHost
@@ -43,13 +47,17 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TimePicker
+import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -66,15 +74,18 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.Instant
+import java.time.LocalDateTime
+import java.time.LocalTime
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.util.concurrent.TimeUnit
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 import mx.sisetracker.BuildConfig
 import mx.sisetracker.R
 import mx.sisetracker.core.Circuitos
 import mx.sisetracker.data.capture.DownloadsSaver
+import mx.sisetracker.data.check.CheckSchedule
+import mx.sisetracker.data.check.failedList
 import mx.sisetracker.data.net.PortalError
 import mx.sisetracker.data.settings.CheckReport
 import mx.sisetracker.data.settings.CrawlStatus
@@ -125,6 +136,7 @@ fun SettingsScreen(
         when (it) {
             is SettingsMessage.Saved -> stringResource(R.string.settings_capture_saved, it.fileName)
             SettingsMessage.SaveFailed -> stringResource(R.string.settings_capture_save_failed)
+            SettingsMessage.TimesTooClose -> stringResource(R.string.settings_times_too_close)
             SettingsMessage.NothingToExport -> stringResource(R.string.settings_export_empty)
         }
     }
@@ -214,24 +226,11 @@ fun SettingsScreen(
                     exit = fadeOut(SiseMotion.spec()) + shrinkVertically(SiseMotion.spec()),
                 ) {
                     Column {
-                        var days by remember(state.intervalDays) { mutableFloatStateOf(state.intervalDays.toFloat()) }
-                        Column(Modifier.padding(horizontal = 16.dp)) {
-                            Text(
-                                pluralStringResource(R.plurals.settings_interval, days.roundToInt(), days.roundToInt()),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Slider(
-                                value = days,
-                                onValueChange = { days = it },
-                                onValueChangeFinished = { viewModel.onIntervalChange(days.roundToInt()) },
-                                valueRange = SettingsStore.MIN_INTERVAL_DAYS.toFloat()..SettingsStore.MAX_INTERVAL_DAYS.toFloat(),
-                                steps = SettingsStore.MAX_INTERVAL_DAYS - SettingsStore.MIN_INTERVAL_DAYS - 1,
-                            )
-                        }
+                        ScheduleOptions(state.schedule, viewModel::onScheduleChange, modifier = Modifier.padding(horizontal = 16.dp))
                         CheckStatus(
                             report = state.lastCheck,
-                            intervalDays = state.intervalDays,
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                            next = state.nextCheck,
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 8.dp),
                         )
                         if (!permission.granted) {
                             ListItem(
@@ -404,13 +403,16 @@ private fun formatTime(epochMillis: Long): String = Instant.ofEpochMilli(epochMi
 
 /**
  * What the last daily check did: when, how many cases it read out of how
- * many, how many had news, and whether a connection failure stopped it;
- * then roughly when the next one runs (Android picks the exact time).
+ * many, how many had news, which cases it couldn't update and what stopped
+ * it; then when the next one is due (Android may start it later).
  */
 @Composable
-private fun CheckStatus(report: CheckReport?, intervalDays: Int, modifier: Modifier = Modifier) {
+private fun CheckStatus(report: CheckReport?, next: LocalDateTime?, modifier: Modifier = Modifier) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        if (next != null) {
+            Text(stringResource(R.string.settings_check_next, next.format(reportTime)), style = MaterialTheme.typography.bodyMedium)
+        }
         if (report == null) {
             Text(stringResource(R.string.settings_check_never), style = MaterialTheme.typography.bodySmall, color = muted)
             return@Column
@@ -429,12 +431,93 @@ private fun CheckStatus(report: CheckReport?, intervalDays: Int, modifier: Modif
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        Text(
-            stringResource(R.string.settings_check_next, formatTime(report.startedAt + TimeUnit.DAYS.toMillis(intervalDays.toLong()))),
-            style = MaterialTheme.typography.bodySmall,
-            color = muted,
+        if (report.failed.isNotEmpty()) {
+            Text(
+                stringResource(R.string.settings_check_failed, failedList(LocalContext.current, report.failed)),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** Twice a day, once, or every few days; then the time of each check. */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ScheduleOptions(schedule: CheckSchedule, onChange: (CheckSchedule) -> Unit, modifier: Modifier = Modifier) {
+    /** Which time is being picked: 1, 2 or none. */
+    var picking by rememberSaveable { mutableIntStateOf(0) }
+    Column(modifier) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            FilterChip(
+                selected = schedule.twiceDaily,
+                onClick = { onChange(schedule.copy(twiceDaily = true, everyDays = 1)) },
+                label = { Text(stringResource(R.string.settings_twice_daily)) },
+            )
+            FilterChip(
+                selected = !schedule.twiceDaily && schedule.everyDays == 1,
+                onClick = { onChange(schedule.copy(twiceDaily = false, everyDays = 1)) },
+                label = { Text(stringResource(R.string.settings_once_daily)) },
+            )
+            FilterChip(
+                selected = !schedule.twiceDaily && schedule.everyDays > 1,
+                onClick = { if (schedule.twiceDaily || schedule.everyDays == 1) onChange(schedule.copy(twiceDaily = false, everyDays = 2)) },
+                label = { Text(stringResource(R.string.settings_every_few_days)) },
+            )
+        }
+        if (!schedule.twiceDaily && schedule.everyDays > 1) {
+            var days by remember(schedule.everyDays) { mutableFloatStateOf(schedule.everyDays.toFloat()) }
+            Text(
+                pluralStringResource(R.plurals.settings_interval, days.roundToInt(), days.roundToInt()),
+                style = MaterialTheme.typography.bodyLarge,
+            )
+            Slider(
+                value = days,
+                onValueChange = { days = it },
+                onValueChangeFinished = { onChange(schedule.copy(everyDays = days.roundToInt())) },
+                valueRange = 2f..SettingsStore.MAX_INTERVAL_DAYS.toFloat(),
+                steps = SettingsStore.MAX_INTERVAL_DAYS - 3,
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            TimeButton(if (schedule.twiceDaily) R.string.settings_time_first else R.string.settings_time, schedule.first) { picking = 1 }
+            if (schedule.twiceDaily) TimeButton(R.string.settings_time_second, schedule.second) { picking = 2 }
+        }
+    }
+    if (picking != 0) {
+        TimeDialog(
+            initial = if (picking == 1) schedule.first else schedule.second,
+            onPicked = { time ->
+                onChange(if (picking == 1) schedule.copy(first = time) else schedule.copy(second = time))
+                picking = 0
+            },
+            onDismiss = { picking = 0 },
         )
     }
+}
+
+@Composable
+private fun TimeButton(@StringRes label: Int, time: LocalTime, onClick: () -> Unit) {
+    OutlinedButton(onClick = onClick) {
+        Icon(painterResource(R.drawable.ic_schedule), contentDescription = null, modifier = Modifier.size(18.dp))
+        Text(stringResource(label, time.format(timeOfDay)), modifier = Modifier.padding(start = 8.dp))
+    }
+}
+
+private val timeOfDay = DateTimeFormatter.ofPattern("H:mm")
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TimeDialog(initial: LocalTime, onPicked: (LocalTime) -> Unit, onDismiss: () -> Unit) {
+    val picker = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        text = { Column(Modifier.verticalScroll(rememberScrollState())) { TimePicker(picker) } },
+        confirmButton = {
+            TextButton(onClick = { onPicked(LocalTime.of(picker.hour, picker.minute)) }) { Text(stringResource(R.string.action_ok)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
+    )
 }
 
 /** A titled group of settings: a gold title with its icon over a card. */
