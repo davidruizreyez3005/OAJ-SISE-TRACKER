@@ -1,6 +1,7 @@
 package mx.sisetracker.data.net
 
 import java.io.IOException
+import java.net.SocketTimeoutException
 import javax.net.ssl.SSLException
 import kotlin.coroutines.cancellation.CancellationException
 import mx.sisetracker.core.ParseLocation
@@ -8,8 +9,11 @@ import mx.sisetracker.core.SiseParseException
 
 /** Why a portal request failed, as far as the user needs to know. */
 enum class PortalError {
-    /** No connection, timeout… */
+    /** No connection. */
     NETWORK,
+
+    /** The portal is overloaded: it didn't answer in time, or its answer can't be trusted ([PortalBusyException]). */
+    BUSY,
 
     /** The secure connection couldn't be verified (e.g. a certificate chain the device doesn't trust). */
     SECURE_CONNECTION,
@@ -38,6 +42,10 @@ suspend fun <T> portalCall(block: suspend () -> T): PortalResult<T> =
         PortalResult.Failed(PortalError.SERVER)
     } catch (e: SSLException) {
         PortalResult.Failed(PortalError.SECURE_CONNECTION)
+    } catch (e: PortalBusyException) {
+        PortalResult.Failed(PortalError.BUSY)
+    } catch (e: SocketTimeoutException) {
+        PortalResult.Failed(PortalError.BUSY)
     } catch (e: IOException) {
         PortalResult.Failed(PortalError.NETWORK)
     } catch (e: SiseParseException) {

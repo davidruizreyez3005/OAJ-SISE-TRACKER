@@ -9,6 +9,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import java.io.IOException
+import java.net.SocketTimeoutException
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
@@ -17,7 +18,9 @@ import mx.sisetracker.data.cases.CaseRepository
 import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.lookup.LookupRepository
+import mx.sisetracker.data.net.PortalBusyException
 import mx.sisetracker.data.net.PortalError
+import mx.sisetracker.data.net.SiseHttpException
 import mx.sisetracker.data.settings.CheckReport
 import mx.sisetracker.data.settings.SettingsStore
 import mx.sisetracker.testing.FakeSiseClient
@@ -173,6 +176,26 @@ class DailyCheckTest {
 
         assertEquals(DailyCheck.Outcome.Stopped(PortalError.NETWORK), check.run())
         assertEquals(1, client.requests.size)
+    }
+
+    @Test
+    fun `one slow case is skipped, two in a row stop the check`() = runTest {
+        repository.save(url, page)
+        val urls = listOf(url, CaseUrl("11", "18", "293/2026", "0"), CaseUrl("11", "18", "294/2026", "0"))
+        repository.save(urls[1], page.copy(neun = "2", expediente = "293/2026"))
+        repository.save(urls[2], page.copy(neun = "3", expediente = "294/2026"))
+        val order = repository.getCases().map { "GET ${it.caseUrl}" }
+
+        client.onGet = { if ("GET $it" == order[0]) throw SocketTimeoutException("timeout") else throw SiseHttpException(500, it) }
+        assertEquals(DailyCheck.Outcome.Done(checkedCases = 0, notifiedCases = 0), check.run())
+        assertEquals(order, client.requests)
+
+        client.requests.clear()
+        now += TimeUnit.DAYS.toMillis(1)
+        client.onGet = { throw PortalBusyException("slow") }
+        assertEquals(DailyCheck.Outcome.Stopped(PortalError.BUSY), check.run())
+        assertEquals(order.take(2), client.requests)
+        assertEquals(PortalError.BUSY.name, settings.lastCheckReport.first()?.error)
     }
 
     @Test

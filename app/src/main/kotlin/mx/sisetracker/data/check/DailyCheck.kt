@@ -33,7 +33,7 @@ class DailyCheck(
 
         data class Done(val checkedCases: Int, val notifiedCases: Int, val loadedImports: Int = 0) : Outcome
 
-        /** No connection: the rest waits for the next check rather than retrying. */
+        /** No connection, or an overloaded portal: the rest waits for the next check rather than retrying. */
         data class Stopped(val error: PortalError) : Outcome
     }
 
@@ -59,15 +59,19 @@ class DailyCheck(
             report(error)
             return Outcome.Stopped(error)
         }
+        // One slow case is skipped; several in a row mean the portal is
+        // overloaded, and more requests would only add to it.
+        var busyInARow = 0
+        fun stops(result: PortalResult<*>): PortalError? {
+            val error = (result as? PortalResult.Failed)?.error
+            busyInARow = if (error == PortalError.BUSY) busyInARow + 1 else 0
+            return error?.takeIf { it in STOPPING_ERRORS || busyInARow >= MAX_BUSY_IN_A_ROW }
+        }
 
         for (case in saved) {
-            val refreshed = when (val result = portalCall { cases.refresh(case.neun) }) {
-                is PortalResult.Failed -> {
-                    if (result.error in STOPPING_ERRORS) return stop(result.error)
-                    continue
-                }
-                is PortalResult.Ok -> result.value
-            }
+            val result = portalCall { cases.refresh(case.neun) }
+            stops(result)?.let { return stop(it) }
+            val refreshed = (result as? PortalResult.Ok)?.value ?: continue
             checked++
             val newAcuerdos = (refreshed as? RefreshResult.Updated)?.newAcuerdos.orEmpty()
             if (newAcuerdos.isEmpty()) continue
@@ -76,15 +80,14 @@ class DailyCheck(
             notified++
             for (acuerdo in newAcuerdos.filter { Resumen.isTruncated(it.resumen) }) {
                 val sintesis = portalCall { cases.sintesis(case.neun, acuerdo.orden) }
-                if (sintesis is PortalResult.Failed && sintesis.error in STOPPING_ERRORS) return stop(sintesis.error)
+                stops(sintesis)?.let { return stop(it) }
             }
         }
         // Imported links: one case page each, like a refresh. Their acuerdos aren't "new".
         for (pending in cases.getPendingToLoad()) {
-            when (val result = portalCall { cases.loadPending(pending.caseUrl) }) {
-                is PortalResult.Failed -> if (result.error in STOPPING_ERRORS) return stop(result.error)
-                is PortalResult.Ok -> if (result.value is SaveResult.Saved) loaded++
-            }
+            val result = portalCall { cases.loadPending(pending.caseUrl) }
+            stops(result)?.let { return stop(it) }
+            if ((result as? PortalResult.Ok)?.value is SaveResult.Saved) loaded++
         }
         report()
         return Outcome.Done(checked, notified, loaded)
@@ -93,6 +96,8 @@ class DailyCheck(
     companion object {
         /** Failures every later request would hit too: stop and retry another day. */
         private val STOPPING_ERRORS = setOf(PortalError.NETWORK, PortalError.SECURE_CONNECTION)
+
+        const val MAX_BUSY_IN_A_ROW = 2
 
         val EARLY_MARGIN_MILLIS: Long = TimeUnit.HOURS.toMillis(4)
     }

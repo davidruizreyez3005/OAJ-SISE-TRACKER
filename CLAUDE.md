@@ -753,6 +753,29 @@ Gotchas for this grid:
   `293********************` where a toca number appeared. Show the text
   as-is; never try to "fix" masked text.
 
+### When the portal is overloaded
+
+Seen 27 December 2026, 02:36–02:50 Mexico City time; by 15:49 the same pages
+answered in under 1 s.
+- Only pages that query a real case were affected: the `.asp` search pages,
+  síntesis pages and a nonexistent expediente still answered in about 1 s.
+- **Failures look like valid answers.** 1183/2025 (28 acuerdos, 1
+  resolución) came back HTTP 200 as **not found** after 30.6 s, and, after
+  60.8 s, with its header but "No existen Acuerdos asociados para este
+  expediente", "Listado de Resoluciones (0)" and no
+  `grvReporteSentencias` table. The times fit a 30 s query timeout whose
+  error the page hides (inferred). Other tries didn't answer within 60 s;
+  293/2026 loaded whole after 18 s.
+- So the app (`PortalError.BUSY`, "El portal está saturado"):
+  - rejects any `.aspx` answer whose headers took 25 s or more
+    (`OkHttpSiseClient.BUSY_AFTER_MILLIS`), and treats timeouts as the
+    portal's, not the connection's. The 40 s read timeout is deliberate:
+    waiting longer mostly gets the false answers;
+  - treats a refresh with no acuerdos, for a case that had some, as a
+    failure, and never erases stored lists because the page shows them empty;
+  - skips one busy case in the daily check, and stops it after two in a row.
+- "Not found" is only real when it's fast.
+
 ### Postback (reference only: don't use)
 
 Clicking "Ver síntesis" does an UpdatePanel async postback:

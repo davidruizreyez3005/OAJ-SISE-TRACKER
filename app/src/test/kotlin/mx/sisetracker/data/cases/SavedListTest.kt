@@ -2,9 +2,14 @@ package mx.sisetracker.data.cases
 
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import mx.sisetracker.core.CapturaInfo
 import mx.sisetracker.core.CaseUrl
 import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.lookup.LookupRepository
+import mx.sisetracker.data.net.PortalBusyException
+import mx.sisetracker.data.net.PortalError
+import mx.sisetracker.data.net.PortalResult
+import mx.sisetracker.data.net.portalCall
 import mx.sisetracker.testing.FakeSiseClient
 import mx.sisetracker.testing.Fixtures
 import mx.sisetracker.testing.inMemoryDatabase
@@ -90,6 +95,50 @@ class SavedListTest {
         assertTrue(repository.getPendingToLoad().isEmpty())
         repository.removePending(url.toUrl())
         assertTrue(repository.observePending().first().isEmpty())
+    }
+
+    @Test
+    fun `an overloaded portal doesn't mark an imported link as not found`() = runTest {
+        client.onGet = { throw PortalBusyException("slow") }
+        repository.importLinks(listOf(url))
+
+        assertEquals(PortalResult.Failed(PortalError.BUSY), portalCall { repository.loadPending(url.toUrl()) })
+
+        assertEquals(1, repository.getPendingToLoad().size)
+    }
+
+    @Test
+    fun `a refresh without the acuerdos the case had is the portal failing, and changes nothing`() = runTest {
+        repository.save(url, page)
+        val before = repository.getCases()
+        // What the portal shows for 1183/2025 when its query times out, verbatim (December 2026).
+        val html = Fixtures.load(Fixtures.CASE_1183)
+        val start = html.indexOf("<table", html.indexOf("id=\"grvAcuerdos\"") - 150)
+        val end = html.indexOf("</table>", start)
+        client.onGet = {
+            html.substring(0, start) + "<table id=\"grvAcuerdos\"><tr>" +
+                "<td colspan=\"6\">No existen Acuerdos asociados para este expediente</td></tr>" + html.substring(end)
+        }
+        now = 2_000L
+
+        assertEquals(PortalResult.Failed(PortalError.BUSY), portalCall { repository.refresh(neun) })
+
+        assertEquals(before, repository.getCases())
+        assertEquals(28, repository.observeAcuerdos(neun).first().size)
+        assertEquals(1, repository.observeResoluciones(neun).first().size)
+    }
+
+    @Test
+    fun `lists the portal shows empty don't erase the stored ones`() = runTest {
+        repository.save(url, page)
+        val captura = repository.observeCaptura(neun).first()
+
+        repository.save(url, page.copy(resoluciones = emptyList(), asuntosRelacionados = emptyList(), captura = CapturaInfo.EMPTY))
+
+        assertEquals(1, repository.observeResoluciones(neun).first().size)
+        assertEquals(1, repository.observeRelacionados(neun).first().size)
+        assertEquals(captura, repository.observeCaptura(neun).first())
+        assertEquals(5, repository.getCases().single().partyCount)
     }
 
     @Test

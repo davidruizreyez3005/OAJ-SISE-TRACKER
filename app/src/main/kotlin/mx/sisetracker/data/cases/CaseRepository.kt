@@ -33,6 +33,7 @@ import mx.sisetracker.data.db.SavedOrgano
 import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.db.SnippetMarkers
 import mx.sisetracker.data.lookup.LookupRepository
+import mx.sisetracker.data.net.PortalBusyException
 import mx.sisetracker.data.net.SiseClient
 
 sealed interface SaveResult {
@@ -211,6 +212,10 @@ class CaseRepository(
                         location = ParseLocation(PageSection.CASE_PAGE, field = PageField.NEUN),
                     )
                 }
+                // Published acuerdos don't disappear: the portal failed to load them.
+                if (result.page.acuerdos.isEmpty() && dao.getAcuerdos(neun).isNotEmpty()) {
+                    throw PortalBusyException("No acuerdos for a case that had them")
+                }
                 RefreshResult.Updated(db.withTransaction { merge(case, url, result.page) })
             }
             CaseLookup.NotFound -> {
@@ -265,7 +270,8 @@ class CaseRepository(
     /** Stores a fresh read of a saved case; returns the acuerdos that weren't stored yet. */
     private suspend fun merge(existing: CaseEntity, url: CaseUrl, page: CasePage): List<AcuerdoEntity> {
         val now = now()
-        dao.upsertCase(caseEntity(url, page, addedAt = existing.addedAt, checkedAt = now))
+        val case = caseEntity(url, page, addedAt = existing.addedAt, checkedAt = now)
+        dao.upsertCase(if (page.captura.entries.isEmpty()) case.copy(partyCount = existing.partyCount) else case)
 
         val stored = dao.getAcuerdos(page.neun).associateBy { it.orden }
         val added = AcuerdoDiff.newAcuerdos(stored.keys, page.acuerdos)
@@ -284,11 +290,15 @@ class CaseRepository(
         return added
     }
 
+    /**
+     * Each list replaces the stored one, unless it's empty: the portal also
+     * shows a list as empty when it fails to load it, so what was stored stays.
+     */
     private suspend fun replaceDetails(page: CasePage) {
         val neun = page.neun
-        dao.deleteResoluciones(neun)
-        dao.deleteRelacionados(neun)
-        dao.deleteCaptura(neun)
+        if (page.resoluciones.isNotEmpty()) dao.deleteResoluciones(neun)
+        if (page.asuntosRelacionados.isNotEmpty()) dao.deleteRelacionados(neun)
+        if (page.captura.entries.isNotEmpty()) dao.deleteCaptura(neun)
         dao.insertResoluciones(
             page.resoluciones.mapIndexed { position, it ->
                 ResolucionEntity(neun, position, it.neun, it.fechaIngreso, it.tema, it.archivoUrl)

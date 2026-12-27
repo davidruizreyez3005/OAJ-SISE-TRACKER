@@ -70,6 +70,36 @@ class OkHttpSiseClientTest {
     }
 
     @Test
+    fun `an aspx answer that took as long as a server query timeout isn't trusted`() {
+        var clock = 0L
+        val answers = ArrayDeque(listOf(18_000L, 30_600L))
+        val slow = OkHttpSiseClient(
+            http = OkHttpClient.Builder()
+                .addInterceptor { chain -> clock += answers.removeFirst(); chain.proceed(chain.request()) }
+                .addInterceptor(network)
+                .build(),
+            queue = PoliteRequestQueue(minIntervalMillis = 0) { 0L },
+            nowMillis = { clock },
+            userAgent = { "test" },
+        )
+        network.respond("ok".toByteArray(), "text/html")
+        val url = "https://www.dgej.cjf.gob.mx/siseinternet/reportes/vercaptura.aspx"
+
+        // 293/2026 loaded whole after 18 s; 1183/2025 came back "not found" after 30.6 s.
+        assertEquals("ok", runBlocking { slow.getPage(url) })
+        assertThrows(PortalBusyException::class.java) { runBlocking { slow.getPage(url) } }
+    }
+
+    @Test
+    fun `timeouts and untrusted answers are the portal's, not the connection's`() = runTest {
+        suspend fun error(e: Exception) = (portalCall { throw e } as PortalResult.Failed).error
+
+        assertEquals(PortalError.BUSY, error(PortalBusyException("slow")))
+        assertEquals(PortalError.BUSY, error(java.net.SocketTimeoutException("timeout")))
+        assertEquals(PortalError.NETWORK, error(java.net.UnknownHostException("www.dgej.cjf.gob.mx")))
+    }
+
+    @Test
     fun `a charset in the response header wins`() = runTest {
         network.respond("Órgano".toByteArray(Charsets.UTF_8), "text/html; charset=utf-8")
 
