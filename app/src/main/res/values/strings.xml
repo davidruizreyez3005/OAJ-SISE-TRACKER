@@ -1,7 +1,7 @@
 <resources xmlns:tools="http://schemas.android.com/tools" tools:locale="es">
-    <string name="app_name" translatable="false">SISE Tracker 2</string>
+    <string name="app_name" translatable="false">Acuerdario</string>
     <!-- The debug build's launcher name: it installs next to the release app (applicationIdSuffix). -->
-    <string name="app_name_debug" translatable="false">SISE Tracker 2 (prueba)</string>
+    <string name="app_name_debug" translatable="false">Acuerdario (prueba)</string>
 
     <string name="action_back">Atrás</string>
     <string name="action_save">Guardar</string>
@@ -268,11 +268,11 @@
     <string name="settings_import">Importar una lista</string>
     <string name="settings_import_help">Desde un archivo exportado. También puedes compartir enlaces del portal con la app.</string>
     <plurals name="export_file_header">
-        <item quantity="one">SISE Tracker 2: %1$d expediente guardado, %2$s</item>
-        <item quantity="many">SISE Tracker 2: %1$d expedientes guardados, %2$s</item>
-        <item quantity="other">SISE Tracker 2: %1$d expedientes guardados, %2$s</item>
+        <item quantity="one">Acuerdario: %1$d expediente guardado, %2$s</item>
+        <item quantity="many">Acuerdario: %1$d expedientes guardados, %2$s</item>
+        <item quantity="other">Acuerdario: %1$d expedientes guardados, %2$s</item>
     </plurals>
-    <string name="export_file_help">Enlaces directos al portal del SISE, uno por línea. Para importarlos: SISE Tracker 2 → Ajustes → Importar una lista.</string>
+    <string name="export_file_help">Enlaces directos al portal del SISE, uno por línea. Para importarlos: Acuerdario → Ajustes → Importar una lista.</string>
     <string name="import_title">Importar expedientes</string>
     <plurals name="import_new">
         <item quantity="one">%d expediente nuevo</item>
@@ -358,7 +358,7 @@
     <string name="settings_check_stopped">Se detuvo: %1$s Lo intentará en la próxima revisión.</string>
     <string name="settings_check_next">Próxima revisión: %1$s</string>
     <string name="settings_section_acerca">Acerca de</string>
-    <string name="settings_version">SISE Tracker 2, versión %1$s (%2$d)</string>
+    <string name="settings_version">Acuerdario, versión %1$s (%2$d)</string>
     <string name="settings_version_debug">Versión de prueba: se instala aparte de la app del equipo y tiene sus propios datos.</string>
 
     <!-- App lock. -->
@@ -366,10 +366,10 @@
     <string name="settings_app_lock">Bloquear la app</string>
     <string name="settings_app_lock_help">Pide tu huella, rostro o PIN al abrirla, o al volver después de un minuto.</string>
     <string name="settings_app_lock_unavailable">Primero configura un bloqueo de pantalla en los ajustes de Android.</string>
-    <string name="lock_title">SISE Tracker 2 está bloqueado</string>
+    <string name="lock_title">Acuerdario está bloqueado</string>
     <string name="lock_body">Desbloquéalo para ver tus expedientes.</string>
     <string name="lock_unlock">Desbloquear</string>
-    <string name="lock_prompt_title">Desbloquear SISE Tracker 2</string>
+    <string name="lock_prompt_title">Desbloquear Acuerdario</string>
     <string name="lock_prompt_subtitle">Usa tu huella, rostro o el bloqueo de pantalla</string>
     <string name="settings_recents_hidden">Android no muestra el contenido de la app en la pantalla de apps recientes.</string>
     <string name="notification_summary_title">Acuerdos nuevos</string>
@@ -427,7 +427,7 @@
     <string name="pdf_occ">Control OCC</string>
     <string name="pdf_checked">Consultado en el portal</string>
     <string name="pdf_link">Enlace</string>
-    <string name="pdf_disclaimer">Elaborado con SISE Tracker 2 a partir de la información pública del portal SISE. No es un documento oficial ni sustituye las constancias del expediente.</string>
+    <string name="pdf_disclaimer">Elaborado con Acuerdario a partir de la información pública del portal SISE. No es un documento oficial ni sustituye las constancias del expediente.</string>
     <string name="pdf_incomplete">El portal no entregó la síntesis completa de algunos acuerdos: esos llevan solo su resumen y están señalados.</string>
     <string name="pdf_resoluciones">Resoluciones</string>
     <string name="pdf_document">Documento: %1$s</string>
@@ -562,7 +562,7 @@
     <string name="backup_restore_action">Restaurar</string>
     <string name="backup_restoring">Restaurando…</string>
     <string name="backup_wrong_password">Con esa contraseña no se abre. Revísala e inténtalo de nuevo.</string>
-    <string name="backup_not_a_backup">Ese archivo no es un respaldo de SISE Tracker 2.</string>
+    <string name="backup_not_a_backup">Ese archivo no es un respaldo de Acuerdario.</string>
     <string name="backup_too_new">Este respaldo se hizo con una versión más nueva de la app. Actualízala e inténtalo de nuevo.</string>
     <string name="backup_damaged">El archivo está incompleto o dañado, no se pudo leer, o falta espacio en el teléfono. No se cambió nada.</string>
     <plurals name="backup_restored">

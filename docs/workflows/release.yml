@@ -56,14 +56,14 @@ jobs:
           [[ "$TAG" =~ ^v[0-9]+(\.[0-9]+)*$ ]] || { echo "Not a version tag: $TAG"; exit 1; }
           export SISE_VERSION_NAME="${TAG#v}"
           ./gradlew :sise-core:test testDebugUnitTest assembleRelease
-          cp app/build/outputs/apk/release/app-release.apk "sise-tracker-${TAG}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "acuerdario-${TAG}.apk"
 
       # Creates the tag too when the run was started from the browser.
       - name: Attach the APK to a GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" "sise-tracker-${TAG}.apk" \
+          gh release create "$TAG" "acuerdario-${TAG}.apk" \
             --target "$GITHUB_SHA" --title "$TAG" --generate-notes
 
       - name: Remove the keystore

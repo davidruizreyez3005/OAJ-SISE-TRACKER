@@ -1,4 +1,4 @@
-# SISE Tracker
+# Acuerdario
 
 Android app that makes the federal judiciary's public SISE portal ("Acuerdos
 por expediente", www.dgej.cjf.gob.mx, now administered by the Órgano de
@@ -128,12 +128,12 @@ official Portal de Servicios en Línea (www.serviciosenlinea.pjf.gob.mx,
 sanctioned no-captcha route for anything beyond a small team.
 
 Builds (README "Releases"):
-- The release build (`mx.sisetracker2`, "SISE Tracker 2", R8, signed with the
+- The release build (`mx.sisetracker2`, "Acuerdario", R8, signed with the
   team key) is the
   only one the team installs. Never hand out a debug APK as an update: it's
   signed with whatever machine built it, so Android won't install it over
   the real app, and uninstalling deletes the saved cases (backup is off,
-  hard rule 6). Debug builds install beside it as "SISE Tracker 2 (prueba)"
+  hard rule 6). Debug builds install beside it as "Acuerdario (prueba)"
   (`mx.sisetracker2.debug`).
 - The versionCode is the commit count, so never rewrite the released
   branch's history. CI checks out the full history for it.
@@ -142,6 +142,10 @@ Builds (README "Releases"):
   files by absolute path (`BundledFiles`), never relative to a class. A
   relative `getResourceAsStream` resolved against `kotlin/text/` in the
   first minified build.
+- The app is called **Acuerdario** since 0.6.0 (asked for by the user in
+  December 2026; "SISE Tracker 2" from 0.3.0 to 0.5.0). Only what people see
+  changed: the applicationId, key, Kotlin names, User-Agent, file names
+  (`sise-respaldo-…`, `sise-expedientes-…`) and repository keep the old one.
 - 0.3.0 started a new app with a new key, asked for by the user in December
   2026, so the old one (`mx.sisetracker`, up to 0.2.0, its own key) stays
   installed beside it with its cases. Never generate another key: an APK
@@ -179,7 +183,10 @@ own documents. Error keeps the OAJ stylesheet's red `#B31217`.
   `ReadingStyle` (17/28 sp), scaled by the user's text size.
 - "Nuevo" badges on unseen acuerdos use `tertiary` (gold, dark text), and
   their rows and cards are tinted (`newTint`: `#FBF3E2` / `#2E2619`).
-- The launcher icon is a gold document on guinda.
+- The logo is a courthouse whose building is an acuerdo: gold pediment and
+  cornice over an ivory sheet with text, on a guinda gradient
+  (`ic_launcher_*`; `ic_notification` and the monochrome layer are the same
+  shape in one color). In the app it's `AppLogo` (lock screen, Ajustes).
 - Cards (`SiseCard`) are the brightest surface (`card`: `#FFFFFF` /
   `#211A1C`) with a hairline `outlineVariant` border and 16 dp corners;
   grouped cards (search form, settings) use 20 dp. Shapes are `SiseShapes`.
@@ -423,7 +430,7 @@ As built (`data/db` and `data/catalog` in `:app`):
 - `CaseDownloader` runs as one WorkManager job per case. It re-reads the case,
   fetches missing síntesis and each resolución's document, and writes the PDF
   (`CasePdf`: letter size, an index, each acuerdo on its own page) to
-  `Descargas/SISE Tracker/{expediente} NEUN {neun}`; on Android 8–9 the files
+  `Descargas/Acuerdario/{expediente} NEUN {neun}`; on Android 8–9 the files
   go to the share sheet. What the portal doesn't give is marked in the PDF,
   and it stops asking after two failures in a row. Robolectric has no
   `PdfDocument`, so tests draw on bitmaps (`PagedDocument`).

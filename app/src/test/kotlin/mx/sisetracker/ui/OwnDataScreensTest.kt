@@ -337,9 +337,9 @@ class OwnDataScreensTest {
         compose.onNodeWithText("Contraseña").performTextInput(password)
         compose.onNodeWithText("Restaurar").performClick()
 
-        waitForText("Ese archivo no es un respaldo de SISE Tracker 2.")
+        waitForText("Ese archivo no es un respaldo de Acuerdario.")
         compose.onNodeWithText("Cerrar").performClick()
-        waitForNoText("Ese archivo no es un respaldo de SISE Tracker 2.")
+        waitForNoText("Ese archivo no es un respaldo de Acuerdario.")
     }
 
     @Test

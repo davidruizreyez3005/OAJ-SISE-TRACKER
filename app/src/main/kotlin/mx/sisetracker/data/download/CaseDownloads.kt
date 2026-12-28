@@ -141,7 +141,7 @@ class CaseDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
         const val KEY_URIS = "uris"
         const val KEY_FOLDER = "folder"
         const val KEY_MISSING = "missing"
-        private const val FOLDER = "SISE Tracker"
+        private const val FOLDER = "Acuerdario"
     }
 }
 

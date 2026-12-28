@@ -1,4 +1,4 @@
-# SISE Tracker
+# Acuerdario
 
 Android app that makes the federal judiciary's public SISE portal ("Acuerdos
 por expediente") easier to use: look up a case, save it, read its acuerdos and
@@ -45,7 +45,7 @@ Never publish it anywhere else.
   (`git rev-list --count HEAD`), so each release installs over the previous
   one and keeps the saved cases.
 - **Debug build** (`assembleDebug`, also CI's artifact): a separate app,
-  "SISE Tracker 2 (prueba)" (`mx.sisetracker2.debug`), with its own data. It's
+  "Acuerdario (prueba)" (`mx.sisetracker2.debug`), with its own data. It's
   signed with the key of whatever machine built it, so it never replaces the
   real app.
 
@@ -56,7 +56,7 @@ Never publish it anywhere else.
    Keep it and its password somewhere safe outside the repo (a password
    manager). Losing it means installed copies can't be updated; anyone who
    has it can sign updates. Check an APK with
-   `apksigner verify --print-certs sise-tracker-v0.5.0.apk`.
+   `apksigner verify --print-certs acuerdario-v0.6.0.apk`.
 2. Add these repository secrets (Settings → Secrets and variables → Actions):
 
    | Secret | Value |
@@ -74,14 +74,14 @@ Never publish it anywhere else.
 ### Making a release
 
 From the browser: Actions → Release → Run workflow, choose the branch, type
-the version (`0.5.0`). The workflow runs the tests, builds the signed APK,
-creates the tag `v0.5.0` and a release with `sise-tracker-v0.5.0.apk`. Team
+the version (`0.6.0`). The workflow runs the tests, builds the signed APK,
+creates the tag `v0.6.0` and a release with `acuerdario-v0.6.0.apk`. Team
 members download it from the Releases page and allow installs from that
 source when Android asks. From a computer, pushing a tag does the same:
 
 ```sh
-git tag v0.5.0
-git push origin v0.5.0
+git tag v0.6.0
+git push origin v0.6.0
 ```
 
 Don't rewrite the history of the branch you release from: the versionCode
@@ -91,8 +91,8 @@ one.
 ### Moving from the old app
 
 Up to 0.2.0 the app was "SISE Tracker" (`mx.sisetracker`), signed with another
-key. "SISE Tracker 2" installs beside it, with its own empty list, and doesn't
-touch it. To bring the cases over:
+key. Acuerdario ("SISE Tracker 2" until 0.5.0) installs beside it, with its
+own empty list, and doesn't touch it. To bring the cases over:
 
 1. In the old app (0.2.0): Ajustes → Mis expedientes → Exportar la lista.
 2. In the new one: Ajustes → Importar una lista. Each case loads when it's

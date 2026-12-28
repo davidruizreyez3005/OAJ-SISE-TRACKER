@@ -1,16 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A document with three text lines. The lines are cut out (evenOdd), so the
-     same drawable works as the themed-icon monochrome layer. -->
+<!-- The logo: a courthouse whose building is an acuerdo. Gold pediment and
+     cornice (secondary's dark-theme gold) over an ivory sheet with its text. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
     <path
-        android:fillColor="#D9B77E"
-        android:fillType="evenOdd"
-        android:pathData="M36,28 L62,28 L74,40 L74,78 Q74,80 72,80 L36,80 Q34,80 34,78 L34,30 Q34,28 36,28 Z
-            M41,48 L67,48 L67,51 L41,51 Z
-            M41,56 L67,56 L67,59 L41,59 Z
-            M41,64 L58,64 L58,67 L41,67 Z" />
+        android:fillColor="#E3C487"
+        android:pathData="M54,29 L77,41 V43 H31 V41 Z M30,45.5 H78 V49 H30 Z" />
+    <path
+        android:fillColor="#FBF6EC"
+        android:pathData="M33,52 H75 V76 Q75,79 72,79 H36 Q33,79 33,76 Z" />
+    <path
+        android:fillColor="#691C32"
+        android:pathData="M40,57.5 H68 V60.5 H40 Z M40,64 H68 V67 H40 Z M40,70.5 H57 V73.5 H40 Z" />
 </vector>

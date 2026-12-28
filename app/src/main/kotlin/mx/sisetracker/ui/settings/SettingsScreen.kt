@@ -87,6 +87,7 @@ import mx.sisetracker.data.settings.CrawlStatus
 import mx.sisetracker.data.settings.SettingsStore
 import mx.sisetracker.data.settings.ThemeMode
 import mx.sisetracker.data.transfer.CaseListTransfer
+import mx.sisetracker.ui.components.AppLogo
 import mx.sisetracker.ui.components.ScreenTitle
 import mx.sisetracker.ui.components.SectionLabel
 import mx.sisetracker.ui.components.SiseMotion
@@ -391,6 +392,7 @@ fun SettingsScreen(
 
             SettingsSection(stringResource(R.string.settings_section_acerca)) {
                 ListItem(
+                    leadingContent = { AppLogo(size = 44.dp) },
                     headlineContent = {
                         Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
                     },

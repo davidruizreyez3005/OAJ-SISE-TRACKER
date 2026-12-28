@@ -15,8 +15,6 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -27,14 +25,13 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import mx.sisetracker.R
-import mx.sisetracker.ui.components.IconBadge
+import mx.sisetracker.ui.components.AppLogo
 
 /**
  * The device's own unlock: fingerprint, face or screen lock, through
@@ -118,7 +115,7 @@ fun LockScreen(onUnlock: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        IconBadge(rememberVectorPainter(Icons.Filled.Lock), size = 88.dp)
+        AppLogo(size = 96.dp)
         Text(
             stringResource(R.string.lock_title),
             style = MaterialTheme.typography.headlineSmall,

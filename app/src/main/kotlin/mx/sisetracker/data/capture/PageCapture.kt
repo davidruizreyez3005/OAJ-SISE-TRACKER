@@ -86,7 +86,7 @@ class CaptureStore(
     private fun files(): List<File> = dir.listFiles()?.filter { it.isFile && it.name.endsWith(".html") }.orEmpty()
 
     private fun readme(files: List<File>): String = buildString {
-        appendLine("SISE Tracker $versionName: catalog pages captured on the device.")
+        appendLine("Acuerdario $versionName: catalog pages captured on the device.")
         appendLine("Decoded from windows-1252 and saved as UTF-8, exactly as the app received them")
         appendLine("(hidden inputs included, unlike Chrome page saves). No case pages or síntesis.")
         appendLine()

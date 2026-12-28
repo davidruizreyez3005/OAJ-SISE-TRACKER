@@ -323,7 +323,7 @@ class SavedListScreensTest {
         compose.onNodeWithText("Guardar en Descargas").performScrollTo().performClick()
         waitForText("Aún no hay expedientes guardados.")
 
-        compose.onNodeWithText("SISE Tracker 2, versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").performScrollTo()
+        compose.onNodeWithText("Acuerdario, versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").performScrollTo()
         compose.onRoot().saveScreenshot("settings_about_light")
         assertEquals(0, client.requests.size)
     }
@@ -360,7 +360,7 @@ class SavedListScreensTest {
 
         waitForText("Descargando el expediente: 5 de 21 consultas.")
         compose.onRoot().saveScreenshot("case_download_running_light")
-        download.value = DownloadState.Finished(SavedFiles(listOf("content://x"), "SISE Tracker/1183-2025 NEUN 40612904"), missing = 1)
+        download.value = DownloadState.Finished(SavedFiles(listOf("content://x"), "Acuerdario/1183-2025 NEUN 40612904"), missing = 1)
         waitForText("Faltó 1 documento", substring = true)
         compose.onRoot().saveScreenshot("case_download_done_light")
         compose.onNodeWithText("Cerrar").performClick()
@@ -414,7 +414,7 @@ class SavedListScreensTest {
         var asked = 0
         compose.setContent { SiseTrackerTheme { LockScreen(onUnlock = { asked++ }) } }
 
-        waitForText("SISE Tracker 2 está bloqueado")
+        waitForText("Acuerdario está bloqueado")
         compose.waitUntil(5_000) { asked == 1 }
         compose.onRoot().saveScreenshot("lock_light")
         compose.onNodeWithText("Desbloquear").performClick()
