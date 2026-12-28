@@ -100,12 +100,12 @@ class MainActivity : ComponentActivity() {
         deviceUnlock.authenticate { unlocked -> if (unlocked) appViewModel.onUnlocked() }
     }
 
-    /** Hearing reminders follow what's saved: saves, refreshes, deletes and the setting. */
+    /** Reminders follow what's saved: hearings, the user's dates, archiving, deletes and the setting. */
     private fun watchHearings() {
         val container = (application as SiseApp).container
         lifecycleScope.launch {
             combine(
-                container.caseRepository.observeHearings().distinctUntilChanged(),
+                container.caseRepository.observeDates().distinctUntilChanged(),
                 container.settings.hearingReminders.distinctUntilChanged(),
             ) { _, _ -> }
                 .collectLatest { container.hearingReminders.update() }

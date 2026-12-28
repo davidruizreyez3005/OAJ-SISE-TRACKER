@@ -27,10 +27,10 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -45,8 +45,6 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -78,6 +76,8 @@ import kotlinx.coroutines.launch
 import mx.sisetracker.BuildConfig
 import mx.sisetracker.R
 import mx.sisetracker.core.Circuitos
+import mx.sisetracker.data.backup.CaseBackup
+import mx.sisetracker.data.backup.RestoreResult
 import mx.sisetracker.data.capture.DownloadsSaver
 import mx.sisetracker.data.check.CheckSchedule
 import mx.sisetracker.data.check.failedList
@@ -91,6 +91,8 @@ import mx.sisetracker.ui.components.ScreenTitle
 import mx.sisetracker.ui.components.SectionLabel
 import mx.sisetracker.ui.components.SiseMotion
 import mx.sisetracker.ui.components.StatusBarSpace
+import mx.sisetracker.ui.components.TimeDialog
+import mx.sisetracker.ui.components.clock
 import mx.sisetracker.ui.components.messageRes
 import mx.sisetracker.ui.components.rememberNotificationPermission
 import mx.sisetracker.ui.components.siseCardBorder
@@ -133,6 +135,8 @@ fun SettingsScreen(
             SettingsMessage.SaveFailed -> stringResource(R.string.settings_capture_save_failed)
             SettingsMessage.TimesTooClose -> stringResource(R.string.settings_times_too_close)
             SettingsMessage.NothingToExport -> stringResource(R.string.settings_export_empty)
+            SettingsMessage.BackupFailed -> stringResource(R.string.backup_failed)
+            is SettingsMessage.Restored -> restoredText(it.result)
         }
     }
     // Shown in the screen's scope: clearing the message changes this effect's
@@ -152,13 +156,32 @@ fun SettingsScreen(
         ActivityResultContracts.CreateDocument(CaseListTransfer.MIME_TYPE),
         viewModel::onSaveLocationPicked,
     )
+    val createBackup = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument(CaseBackup.MIME_TYPE),
+        viewModel::onSaveLocationPicked,
+    )
     val pickSaveLocation by viewModel.pickSaveLocation.collectAsStateWithLifecycle()
     LaunchedEffect(pickSaveLocation) {
         val outgoing = pickSaveLocation ?: return@LaunchedEffect
         viewModel.onPickSaveLocationHandled()
-        (if (outgoing.mimeType == CaseListTransfer.MIME_TYPE) createText else createZip).launch(outgoing.file.name)
+        val picker = when (outgoing.mimeType) {
+            CaseListTransfer.MIME_TYPE -> createText
+            CaseBackup.MIME_TYPE -> createBackup
+            else -> createZip
+        }
+        picker.launch(outgoing.file.name)
     }
     val openList = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(onImportFile) }
+    val openBackup = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> uri?.let(viewModel::onRestoreFile) }
+    val backupStep by viewModel.backupStep.collectAsStateWithLifecycle()
+    BackupDialogs(
+        step = backupStep,
+        onNewPassword = viewModel::onBackupPassword,
+        onSave = viewModel::onSaveBackup,
+        onShare = viewModel::onShareBackup,
+        onPassword = viewModel::onRestorePassword,
+        onDismiss = viewModel::onBackupDismissed,
+    )
     val deviceUnlock = LocalDeviceUnlock.current
     var lockUnavailable by remember { mutableStateOf(false) }
     val onLockToggle: (Boolean) -> Unit = { enable ->
@@ -250,6 +273,37 @@ fun SettingsScreen(
                     },
                     colors = transparent,
                     modifier = Modifier.clickable { viewModel.onHearingRemindersChange(!state.hearingReminders) },
+                )
+            }
+
+            SettingsSection(stringResource(R.string.settings_section_respaldo)) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.backup_create)) },
+                    supportingContent = {
+                        Column {
+                            Text(stringResource(R.string.backup_create_help))
+                            Text(
+                                state.lastBackupAt?.let { stringResource(R.string.backup_last, formatTime(it)) }
+                                    ?: stringResource(R.string.backup_never),
+                                color = MaterialTheme.colorScheme.secondary,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    },
+                    leadingContent = { Icon(Icons.Filled.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                    colors = transparent,
+                    modifier = Modifier.clickable(onClick = viewModel::onCreateBackup),
+                )
+                RowDivider()
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.backup_restore)) },
+                    supportingContent = { Text(stringResource(R.string.backup_restore_help)) },
+                    leadingContent = {
+                        Icon(painterResource(R.drawable.ic_history), contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+                    },
+                    colors = transparent,
+                    // Android doesn't know the file's type, so every file is offered.
+                    modifier = Modifier.clickable { openBackup.launch(arrayOf("*/*")) },
                 )
             }
 
@@ -438,6 +492,13 @@ fun SettingsScreen(
     }
 }
 
+/** "Se agregaron 12 expedientes. 3 ya estaban en el teléfono." */
+@Composable
+private fun restoredText(result: RestoreResult): String = listOfNotNull(
+    pluralStringResource(R.plurals.backup_restored, result.added, result.added),
+    if (result.already > 0) pluralStringResource(R.plurals.backup_restored_already, result.already, result.already) else null,
+).joinToString(" ")
+
 private val reportTime = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 
 private fun formatTime(epochMillis: Long): String = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).format(reportTime)
@@ -541,24 +602,8 @@ private fun ScheduleOptions(schedule: CheckSchedule, onChange: (CheckSchedule) -
 private fun TimeButton(@StringRes label: Int, time: LocalTime, onClick: () -> Unit) {
     OutlinedButton(onClick = onClick) {
         Icon(painterResource(R.drawable.ic_schedule), contentDescription = null, modifier = Modifier.size(18.dp))
-        Text(stringResource(label, time.format(timeOfDay)), modifier = Modifier.padding(start = 8.dp))
+        Text(stringResource(label, time.format(clock)), modifier = Modifier.padding(start = 8.dp))
     }
-}
-
-private val timeOfDay = DateTimeFormatter.ofPattern("H:mm")
-
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-private fun TimeDialog(initial: LocalTime, onPicked: (LocalTime) -> Unit, onDismiss: () -> Unit) {
-    val picker = rememberTimePickerState(initialHour = initial.hour, initialMinute = initial.minute, is24Hour = true)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        text = { Column(Modifier.verticalScroll(rememberScrollState())) { TimePicker(picker) } },
-        confirmButton = {
-            TextButton(onClick = { onPicked(LocalTime.of(picker.hour, picker.minute)) }) { Text(stringResource(R.string.action_ok)) }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) } },
-    )
 }
 
 @StringRes

@@ -42,7 +42,7 @@
             </intent-filter>
         </activity>
 
-        <!-- Shares the diagnostics zip of catalog pages (never case data). -->
+        <!-- Shares files the user asks for: the exported list, a case download, an encrypted backup, the diagnostics zip. -->
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.files"

@@ -30,12 +30,16 @@ milestone per PR.
    a hearing its case data sets. Checks run at the hours the user picks,
    once or twice a day or every few days, and cases that couldn't be
    updated are reported too.
-5. **Keep your own notes.** A short label and a note per case, on the
-   phone only.
-6. **Move the list.** Export the saved cases' links to a text file and
+5. **Keep your own notes and dates.** A short label and a note per case, and
+   deadlines, meetings or hearings with their own reminder.
+6. **Archive finished cases.** They stay saved and searchable, but aren't
+   checked or announced.
+7. **Move the list.** Export the saved cases' links to a text file and
    import them on another phone.
-7. **Download a case.** One saved case as a PDF (general data, every
+8. **Download a case.** One saved case as a PDF (general data, every
    acuerdo with its full síntesis) plus its published sentencias.
+9. **Back up everything** to a file only the user's password opens, and
+   restore it on another phone.
 
 ## Hard rules
 
@@ -92,15 +96,20 @@ milestone per PR.
    - Exclude the database from Android backup and device transfer
      (`android:allowBackup="false"`, or data extraction rules excluding it).
    - Notifications show only expediente, órgano and a count (hearing
-     reminders: the hearing's kind, day and time instead of the count),
-     with `VISIBILITY_PRIVATE`, never síntesis text.
+     reminders and the user's dates: the kind, day and time instead of the
+     count, never the date's description), with `VISIBILITY_PRIVATE`, never
+     síntesis text.
    - Case text leaves the app only when the user downloads one case (asked for
      by the user in December 2026). A dialog says first that the files stay
      in Downloads, outside the app's lock, and may include names. The user's
-     label and note are never in them.
+     label, note and dates are never in them.
+   - And in an encrypted backup the user makes (asked for by the user in
+     December 2026), the only way notes, labels and dates leave the phone.
+     Always encrypted with a password the user types: never write one
+     unencrypted, store or log the password, make one automatically, or
+     upload it anywhere.
    - The exported list holds only the portal links ("Copiar enlace del
      portal" for every case): no acuerdos, síntesis or the user's notes.
-     Notes and labels never leave the phone.
    - The recent-apps screen doesn't show the app's content (Android 13+,
      `setRecentsScreenshotEnabled(false)`, which keeps screenshots working),
      and Ajustes → "Bloquear la app" asks for the device's unlock.
@@ -161,7 +170,7 @@ own documents. Error keeps the OAJ stylesheet's red `#B31217`.
   ivory, status bar icons are dark in the light theme, and guinda and gold
   are accents. The one large guinda surface is `FeatureCard` (gradient from
   `#691C32` to `#4E1426`, `#5A1A2C` to `#3D121F` in dark), only for what
-  matters most on a screen: a hearing within a week, or the case just found.
+  matters most on a screen: a date within a week, or the case just found.
   Text on it is white, `#F1DDE2` or the light gold `#E3C487`
   (`LocalBrandColors`, `BrandColors`).
 - Titles, expediente numbers and síntesis use **Literata** (bundled, SIL OFL,
@@ -191,7 +200,7 @@ own documents. Error keeps the OAJ stylesheet's red `#B31217`.
 - The empty "Mis expedientes" draws its illustration in Compose
   (`CasesIllustration`) with theme colors, so it follows the dark theme.
 - The user's labels are `secondaryContainer` chips with the "label" icon;
-  a hearing within a week is written in `secondary` (dark gold), bold.
+  a date within a week is written in `secondary` (dark gold), bold.
 - `ThemeContrastTest` checks text on the page, cards, new tints and the
   feature card, in both themes.
 - Every main screen is checked at 200% font size (`LargeTextTest`
@@ -200,19 +209,23 @@ own documents. Error keeps the OAJ stylesheet's red `#B31217`.
 ### Navigation
 
 - `SiseNavHost` has a bottom bar with four tabs: **Expedientes** (badge with
-  the unseen acuerdos), **Audiencias**, **Buscar** and **Ajustes**. Each keeps
+  the unseen acuerdos), **Agenda**, **Buscar** and **Ajustes**. Each keeps
   its state, back from any goes to Expedientes, and the bar slides away on
   pushed screens (case, acuerdo, acuerdo search, portal, and the search
   pre-filled from a related case, `SearchRoute`; the tab is
   `SearchTabRoute`, the same screen).
-- **Expedientes**: the next hearing within a week, one search box for the
+- **Expedientes**: the next date within a week, one search box for the
   saved cases (with a row to look for the same words in the acuerdos' text),
-  then the cases with news, the imported links and the rest. Removing an
+  then the cases with news, the imported links and the rest. Archived cases
+  are folded at the end ("Archivados (n)"), unfolded by typing. Removing an
   imported link can be undone.
-- **Audiencias** (`AgendaScreen`): every coming hearing of every saved case,
-  by month, from the saved Captura. No requests.
-- **Case**: the header has the órgano, the next hearing, the label, the note
-  and the actions; NEUN and OCC are on "Datos". Acuerdos are rows under
+- **Agenda** (`AgendaScreen`): every coming date of every active case, by
+  month: the hearings in the saved Captura and the user's own, with "+" to
+  add one. No requests.
+- **Case**: the header has the órgano, the next date, the label, the note
+  and the actions; NEUN and OCC are on "Datos". "Fechas" has the portal's
+  hearings and the user's dates (tap one to edit; past ones at the end).
+  "Archivar" is in the menu, and asks first if dates are coming. Acuerdos are rows under
   month headers. Their preview (`SintesisFormat.preview`) leaves out a first
   line that is only place and date, and shows a short title line in bold;
   the acuerdo itself always shows the text whole.
@@ -346,6 +359,34 @@ As built (`data/db` and `data/catalog` in `:app`):
     imported links not loaded yet. "Mis expedientes" names them from the
     link and the bundled catalog until they load (hard rule 3). Saving the
     same case any other way removes its row.
+- `sise.db` version 4 adds two tables, by Room auto-migration:
+  - `case_dates` (id, neun, type, fecha, hora, description,
+    remindDaysBefore, updatedAt): the user's own dates. Like the notes, no
+    refresh touches them.
+  - `archived_cases` (neun, archivedAt). Archived cases are left out of the
+    daily check, the agenda, the reminders, the badge and Home's counts
+    (`getActiveCases`, `observeDates`). They stay searchable and exported,
+    can be refreshed by hand, and saving the case again reactivates it.
+- `CaseDate` (`data/dates`) is one date from either source; `DateSources`
+  merges a case's hearings and own dates. The app never computes a legal
+  deadline: the user types the day (días inhábiles and how each notification
+  takes effect vary, and a wrong date could cost a case).
+- **Encrypted backup** (`data/backup`, Ajustes → "Respaldo"), file
+  `sise-respaldo-yyyyMMdd.sisebackup`:
+  - `BackupCrypto`: PBKDF2-HMAC-SHA256 (600,000 iterations) and AES-256-GCM
+    in 64 KB chunks whose nonce carries the chunk number and a last-chunk
+    flag, so a cut, reordered or changed file is refused. Platform crypto
+    only. The header has the version and iterations.
+  - `CaseBackup`: gzipped JSON lines, one case each (the Room entities,
+    `@Serializable`), then a closing line with the count and the imported
+    links. Restoring is one transaction that only adds: what the phone has
+    is completed, never replaced or deleted. No requests.
+  - Old backups must keep opening: `version1.sisebackup` in the test
+    resources was made by 0.5.0, never regenerate it. Renaming an entity's
+    field or removing an enum value breaks them; a new field needs a
+    default. For anything else raise `BackupCrypto.VERSION` and read both.
+  - "Último respaldo" is set once the file is saved or shared, not when
+    it's made.
 - "Exportar la lista" writes `sise-expedientes-yyyyMMdd.txt` (a header
   line, how to import it, then one `vercaptura.aspx` link per line) to
   Downloads or the share sheet (`CaseListTransfer`). Import reads any text
@@ -358,9 +399,13 @@ As built (`data/db` and `data/catalog` in `:app`):
   expedientes" can sort by it. `HearingReminders` posts a reminder at 9:00
   the day before each one (Ajustes → "Recordar audiencias", on by
   default), from saved data only: one unique WorkManager job waits for the
-  next reminder time and is rescheduled whenever the hearing entries or
+  next reminder time and is rescheduled whenever the dates or
   the setting change, after each daily check, and on app start. Each
-  hearing date is announced once; one whose time has already passed isn't.
+  date is announced once; one whose time has already passed isn't.
+  The user's own dates go through it too, whatever that setting is, each
+  with its own reminder (`ReminderTime`: 9:00, the same day or 1, 3 or 7
+  days before; an early same-day one an hour before). Changing a date
+  announces it again; a reminder time already past when it's typed doesn't.
 - The daily check records what it did (`CheckReport`: when, cases read of
   total, how many had news, imported links loaded, the error that stopped
   it), and Ajustes shows it with the next check's earliest time, for "it
@@ -903,6 +948,8 @@ expected values to assert, and what's still missing.
   `URLEncoder`/`URLDecoder` (the `Charset` ones need API 33), and avoid other
   JDK APIs newer than API 26. The app enables core library desugaring (with
   NIO), which Jsoup needs.
+- Text fields go in screens or a `SiseSheet`, not an `AlertDialog`, where
+  Robolectric never goes idle.
 - Keep user-facing strings in Spanish (`strings.xml`), with code and comments in
   English.
 - When you learn something new about the portal, update the protocol section

@@ -13,7 +13,7 @@ import mx.sisetracker.data.settings.SettingsStore
 
 /**
  * The scheduled background check for new acuerdos (hard rule 3: at most
- * twice a day, when the user chose that). It refreshes each saved case
+ * twice a day, when the user chose that). It refreshes each active case
  * through the polite queue, fetches the síntesis of new acuerdos whose
  * résumé is truncated, and notifies once per case. Then it loads the
  * imported links not loaded yet, one by one, says which cases it couldn't
@@ -76,7 +76,7 @@ class DailyCheck(
         }
 
         suspend fun check(): Outcome {
-            val saved = cases.getCases()
+            val saved = cases.getActiveCases()
             val start = saved.indexOfFirst { it.neun == resumeAfter } + 1
             val queue = saved.drop(start) + saved.take(start)
             val pending = cases.getPendingToLoad()

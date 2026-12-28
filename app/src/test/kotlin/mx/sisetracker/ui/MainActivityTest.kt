@@ -54,8 +54,8 @@ class MainActivityTest {
         tab("Expedientes").assertIsSelected()
         compose.onRoot().saveScreenshot("main_home_light")
 
-        tab("Audiencias").performClick()
-        waitForText("Sin audiencias próximas")
+        tab("Agenda").performClick()
+        waitForText("Sin fechas próximas")
         compose.onRoot().saveScreenshot("main_agenda_light")
 
         tab("Buscar").performClick()

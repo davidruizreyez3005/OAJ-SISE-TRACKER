@@ -1,9 +1,12 @@
 package mx.sisetracker.data.cases
 
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import mx.sisetracker.core.CapturaInfo
 import mx.sisetracker.core.CaseUrl
+import mx.sisetracker.data.dates.DateDraft
+import mx.sisetracker.data.dates.DateType
 import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.lookup.LookupRepository
 import mx.sisetracker.data.net.PortalBusyException
@@ -180,10 +183,56 @@ class SavedListTest {
     fun `hearing entries are grouped by case, in page order`() = runTest {
         repository.save(url, page)
 
-        val entries = repository.observeHearings().first().getValue(neun)
+        val entries = repository.observeDates().first().getValue(neun).hearings
 
         assertEquals("Fecha señalada para audiencia constitucional", entries.first().label)
         assertTrue(entries.all { "audiencia" in it.label.lowercase() })
-        assertEquals(repository.getHearings(), repository.observeHearings().first())
+        assertEquals(repository.getDates(), repository.observeDates().first())
+    }
+
+    @Test
+    fun `the user's dates survive a refresh, mix with the hearings and can be undeleted`() = runTest {
+        client.onGet = { Fixtures.load(Fixtures.CASE_1183) }
+        repository.save(url, page)
+        repository.saveDate(neun, DateDraft(DateType.VENCIMIENTO, LocalDate.of(2025, 12, 3), description = "  Contestar "))
+        repository.refresh(neun)
+
+        val upcoming = repository.getDates().getValue(neun).upcoming(LocalDate.of(2025, 12, 1))
+        assertEquals(listOf(DateType.VENCIMIENTO, DateType.INCIDENTAL), upcoming.map { it.type })
+        assertEquals("Contestar", upcoming.first().description)
+
+        val date = checkNotNull(upcoming.first().own)
+        repository.deleteDate(date.id)
+        assertTrue(repository.observeOwnDates(neun).first().isEmpty())
+        repository.restoreDate(date)
+        assertEquals(listOf(date), repository.observeOwnDates(neun).first())
+    }
+
+    @Test
+    fun `an archived case stays saved and searchable, and saving it again brings it back`() = runTest {
+        repository.save(url, page)
+
+        repository.setArchived(neun, true)
+
+        assertTrue(repository.getActiveCases().isEmpty())
+        assertTrue(repository.getDates().isEmpty())
+        assertTrue(repository.observeSummaries().first().single().isArchived)
+        assertEquals(28, repository.observeAcuerdos(neun).first().size)
+        assertTrue(repository.searchAcuerdos("sin materia").isNotEmpty())
+        assertEquals(listOf(url.toUrl()), repository.exportLinks())
+
+        repository.save(url, page)
+        assertEquals(1, repository.getActiveCases().size)
+    }
+
+    @Test
+    fun `refreshing an archived case by hand leaves it archived`() = runTest {
+        client.onGet = { Fixtures.load(Fixtures.CASE_1183) }
+        repository.save(url, page)
+        repository.setArchived(neun, true)
+
+        repository.refresh(neun)
+
+        assertTrue(repository.observeArchived(neun).first())
     }
 }

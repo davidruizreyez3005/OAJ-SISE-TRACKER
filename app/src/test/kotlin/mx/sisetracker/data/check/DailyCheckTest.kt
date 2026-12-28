@@ -359,4 +359,18 @@ class DailyCheckTest {
         scheduler.apply(enabled = false, CheckSchedule(), lastRunAt = null, replace = true)
         assertEquals(WorkInfo.State.CANCELLED, work(DailyCheckScheduler.WORK_NAME).single().state)
     }
+
+    @Test
+    fun `archived cases aren't requested`() = runTest {
+        repository.save(url, page)
+        repository.save(CaseUrl("11", "18", "293/2026", "0"), page.copy(neun = "2", expediente = "293/2026"))
+        repository.setArchived("2", true)
+        client.onGet = { Fixtures.load(Fixtures.CASE_1183) }
+        client.requests.clear()
+
+        checkWithFailures(mutableListOf()).run()
+
+        assertEquals(listOf("GET ${url.toUrl()}"), client.requests)
+        assertEquals(1, settings.lastCheckReport.first()?.total)
+    }
 }

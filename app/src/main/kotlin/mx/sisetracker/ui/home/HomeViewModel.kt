@@ -6,7 +6,6 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -15,8 +14,6 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mx.sisetracker.container
-import mx.sisetracker.core.Audiencia
-import mx.sisetracker.core.Audiencias
 import mx.sisetracker.core.CaseUrl
 import mx.sisetracker.core.Catalogo
 import mx.sisetracker.core.ExpedienteFormat
@@ -25,6 +22,7 @@ import mx.sisetracker.core.SearchText
 import mx.sisetracker.core.TiposDeAsunto
 import mx.sisetracker.data.cases.CaseRepository
 import mx.sisetracker.data.cases.SaveResult
+import mx.sisetracker.data.dates.CaseDate
 import mx.sisetracker.data.db.CaseSummary
 import mx.sisetracker.data.db.PendingCaseEntity
 import mx.sisetracker.data.net.PortalError
@@ -32,9 +30,10 @@ import mx.sisetracker.data.net.PortalResult
 import mx.sisetracker.data.net.portalCall
 import mx.sisetracker.data.settings.CaseSort
 import mx.sisetracker.data.settings.SettingsStore
+import mx.sisetracker.ui.components.isSoon
 
-/** A saved case on "Mis expedientes", with its next hearing, if the case data gives one. */
-data class HomeCase(val summary: CaseSummary, val nextHearing: Audiencia?)
+/** A saved case on "Mis expedientes", with its next date: a hearing from the portal or one of the user's. */
+data class HomeCase(val summary: CaseSummary, val nextDate: CaseDate?)
 
 /** An imported link not loaded yet, named from the bundled catalog. */
 data class PendingItem(
@@ -59,15 +58,20 @@ sealed interface HomeMessage {
 data class HomeUiState(
     val loaded: Boolean = false,
     val filter: String = "",
-    /** Saved cases matching the filters, in [sort] order. */
+    /** Active cases matching the filters, in [sort] order. */
     val cases: List<HomeCase> = emptyList(),
+    /** Archived cases matching the filters: folded at the end, open while the user types. */
+    val archived: List<HomeCase> = emptyList(),
+    /** Every archived case, whatever the filters. */
+    val archivedCount: Int = 0,
     /** Imported links matching [filter] (none while a chip filter is on). */
     val pending: List<PendingItem> = emptyList(),
     val pendingCount: Int = 0,
     /** The imported link being loaded, if any. */
     val loadingPending: String? = null,
+    /** Saved cases, archived ones included. */
     val savedCount: Int = 0,
-    /** Unseen acuerdos across every saved case. */
+    /** Unseen acuerdos across the active cases. */
     val unseenTotal: Int = 0,
     val dailyCheck: Boolean = false,
     /** Ask for notifications: there are saved cases, the daily check is on and the prompt wasn't dismissed. */
@@ -78,8 +82,8 @@ data class HomeUiState(
     /** The user's labels on saved cases, A–Z: filter chips. */
     val labels: List<String> = emptyList(),
     val labelFilter: String? = null,
-    /** The soonest hearing of any saved case within a week: the card at the top. */
-    val soonHearing: HomeCase? = null,
+    /** The case with the soonest date within a week: the card at the top. */
+    val soonest: HomeCase? = null,
     val today: LocalDate = LocalDate.now(),
     val message: HomeMessage? = null,
     /** A case to navigate to (an imported one just loaded): consumed by the screen. */
@@ -87,6 +91,8 @@ data class HomeUiState(
 ) {
     /** Nothing saved or imported yet. */
     val isEmpty: Boolean get() = savedCount == 0 && pendingCount == 0
+
+    val activeCount: Int get() = savedCount - archivedCount
 
     /** Whether a filter leaves some cases out, so the summary cards above the list are hidden. */
     val isFiltering: Boolean get() = filter.isNotBlank() || newOnly || labelFilter != null
@@ -113,8 +119,8 @@ private data class Visit(
 
 /**
  * "Mis expedientes". Reads the database, plus one request per tap on an
- * imported link (hard rule 3). Next hearings come from the saved
- * "Captura de Información" (see Audiencias).
+ * imported link (hard rule 3). Next dates come from the saved "Captura de
+ * Información" and the user's own (see DateSources).
  */
 class HomeViewModel(
     private val cases: CaseRepository,
@@ -124,7 +130,7 @@ class HomeViewModel(
     private val filters = MutableStateFlow(Filters())
     private val visit = MutableStateFlow(Visit())
 
-    private val saved = combine(cases.observeSummaries(), cases.observeHearings(), cases.observePending(), ::Triple)
+    private val saved = combine(cases.observeSummaries(), cases.observeDates(), cases.observePending(), ::Triple)
     private val prefs = combine(
         settings.dailyCheckEnabled,
         settings.notificationPromptDismissed,
@@ -132,19 +138,23 @@ class HomeViewModel(
     ) { dailyCheck, dismissed, sort -> Triple(dailyCheck, dismissed, sort) }
 
     val state: StateFlow<HomeUiState> =
-        combine(saved, prefs, filters, visit) { (summaries, hearings, pending), (dailyCheck, dismissed, sort), filters, visit ->
+        combine(saved, prefs, filters, visit) { (summaries, dates, pending), (dailyCheck, dismissed, sort), filters, visit ->
             val today = today()
-            val all = summaries.map { HomeCase(it, hearings[it.case.neun]?.let { entries -> Audiencias.next(entries, today) }) }
+            val all = summaries.map { HomeCase(it, dates[it.case.neun]?.upcoming(today)?.firstOrNull()) }
             val labels = summaries.mapNotNull { it.label?.takeIf(String::isNotEmpty) }.distinct().sortedBy(SearchText::fold)
             val label = filters.label?.takeIf { it in labels }
+            val (archived, active) = all.partition { it.summary.isArchived }
+            fun matching(cases: List<HomeCase>) = cases
+                .filter { matches(it.summary, filters.text) }
+                .filter { !filters.newOnly || it.summary.unseenCount > 0 }
+                .filter { label == null || it.summary.label == label }
+                .sortedWith(order(sort))
             HomeUiState(
                 loaded = true,
                 filter = filters.text,
-                cases = all
-                    .filter { matches(it.summary, filters.text) }
-                    .filter { !filters.newOnly || it.summary.unseenCount > 0 }
-                    .filter { label == null || it.summary.label == label }
-                    .sortedWith(order(sort)),
+                cases = matching(active),
+                archived = matching(archived),
+                archivedCount = archived.size,
                 // Imported links have no acuerdos or label yet: the chip filters hide them.
                 pending = if (filters.newOnly || label != null) {
                     emptyList()
@@ -154,16 +164,16 @@ class HomeViewModel(
                 pendingCount = pending.size,
                 loadingPending = visit.loadingPending,
                 savedCount = summaries.size,
-                unseenTotal = summaries.sumOf { it.unseenCount },
+                unseenTotal = active.sumOf { it.summary.unseenCount },
                 dailyCheck = dailyCheck,
-                suggestNotifications = summaries.isNotEmpty() && dailyCheck && !dismissed,
+                suggestNotifications = active.isNotEmpty() && dailyCheck && !dismissed,
                 sort = sort,
                 newOnly = filters.newOnly,
                 labels = labels,
                 labelFilter = label,
-                soonHearing = all
-                    .filter { case -> case.nextHearing?.let { ChronoUnit.DAYS.between(today, it.fecha) < SOON_DAYS } == true }
-                    .minWithOrNull(compareBy({ it.nextHearing?.fecha }, { it.nextHearing?.hora })),
+                soonest = active
+                    .filter { case -> case.nextDate?.let { isSoon(it.fecha, today) } == true }
+                    .minWithOrNull(compareBy({ it.nextDate?.fecha }, { it.nextDate?.hora })),
                 today = today,
                 message = visit.message,
                 openCase = visit.openCase,
@@ -251,13 +261,10 @@ class HomeViewModel(
     )
 
     companion object {
-        /** A hearing is "soon" within a week. */
-        const val SOON_DAYS = 7
-
         /** The summaries arrive by recent activity (see CaseDao): the other orders are applied here. */
         fun order(sort: CaseSort): Comparator<HomeCase> = when (sort) {
             CaseSort.ACTIVITY -> Comparator { _, _ -> 0 }
-            CaseSort.HEARING -> compareBy<HomeCase, LocalDate?>(nullsLast()) { it.nextHearing?.fecha }
+            CaseSort.HEARING -> compareBy<HomeCase, LocalDate?>(nullsLast()) { it.nextDate?.fecha }
             CaseSort.EXPEDIENTE -> compareBy<HomeCase, String>(ExpedienteFormat.order) { it.summary.case.expediente }
             CaseSort.ORGANO -> compareBy<HomeCase> { SearchText.fold(it.summary.case.organoName) }
                 .thenBy(ExpedienteFormat.order) { it.summary.case.expediente }

@@ -1,3 +1,5 @@
+@file:UseSerializers(LocalDateSerializer::class, LocalTimeSerializer::class)
+
 package mx.sisetracker.data.db
 
 import androidx.room.ColumnInfo
@@ -6,12 +8,21 @@ import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Fts4
 import androidx.room.FtsOptions
+import androidx.room.Index
 import androidx.room.PrimaryKey
 import java.time.LocalDate
+import java.time.LocalTime
+import kotlinx.serialization.Serializable
+import kotlinx.serialization.UseSerializers
+import mx.sisetracker.data.dates.DateType
 
-// Saved cases. Everything here is case text: it never leaves the device
-// (hard rule 6), which the manifest's backup rules enforce.
+// Saved cases. Everything here is case text: it stays on the device (hard
+// rule 6), which the manifest's backup rules enforce, except in the two files
+// the user makes: one case's PDF, and the encrypted backup. The backup holds
+// these classes as JSON (see CaseBackup), so renaming a property needs a
+// @SerialName with the old name, and a new one needs a default.
 
+@Serializable
 @Entity(tableName = "cases")
 data class CaseEntity(
     /** NEUN, the stable unique case ID. */
@@ -31,6 +42,7 @@ data class CaseEntity(
     val lastCheckedAt: Long,
 )
 
+@Serializable
 @Entity(
     tableName = "acuerdos",
     primaryKeys = ["neun", "orden"],
@@ -67,6 +79,7 @@ data class AcuerdoFtsEntity(
     val sintesis: String?,
 )
 
+@Serializable
 @Entity(
     tableName = "resoluciones",
     primaryKeys = ["neun", "position"],
@@ -83,6 +96,7 @@ data class ResolucionEntity(
     val archivoUrl: String?,
 )
 
+@Serializable
 @Entity(
     tableName = "asuntos_relacionados",
     primaryKeys = ["neun", "position"],
@@ -98,6 +112,7 @@ data class AsuntoRelacionadoEntity(
     val fechaRelacion: LocalDate,
 )
 
+@Serializable
 @Entity(
     tableName = "captura",
     primaryKeys = ["neun", "position"],
@@ -113,9 +128,10 @@ data class CapturaEntryEntity(
 )
 
 /**
- * The user's own label and note for a saved case (database version 3). Kept
- * on the device like everything else here, and never exported.
+ * The user's own label and note for a saved case (database version 3). They
+ * leave the device only inside the encrypted backup.
  */
+@Serializable
 @Entity(
     tableName = "case_notes",
     foreignKeys = [ForeignKey(CaseEntity::class, ["neun"], ["neun"], onDelete = ForeignKey.CASCADE)],
@@ -134,6 +150,7 @@ data class CaseNoteEntity(
  * bundled catalog, and loads when opened or, one by one, in the next daily
  * check (hard rule 3).
  */
+@Serializable
 @Entity(tableName = "pending_cases")
 data class PendingCaseEntity(
     /** The case page URL, as `CaseUrl.toUrl()` builds it. */
@@ -146,6 +163,42 @@ data class PendingCaseEntity(
     val notFound: Boolean,
 )
 
+/**
+ * A date the user added to a case: a deadline, a meeting, a hearing the
+ * portal doesn't show (database version 4). Refreshes never touch it.
+ */
+@Serializable
+@Entity(
+    tableName = "case_dates",
+    foreignKeys = [ForeignKey(CaseEntity::class, ["neun"], ["neun"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("neun")],
+)
+data class OwnDateEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val neun: String,
+    val type: DateType,
+    val fecha: LocalDate,
+    val hora: LocalTime?,
+    /** What it's about, in the user's words. Empty for none. */
+    val description: String,
+    /** Days before to remind (0: the same day), or null for no reminder. */
+    val remindDaysBefore: Int?,
+    val updatedAt: Long,
+)
+
+/**
+ * A finished case the user put away (database version 4): still saved and
+ * searchable, but the automatic check, the agenda and the reminders skip it.
+ */
+@Entity(
+    tableName = "archived_cases",
+    foreignKeys = [ForeignKey(CaseEntity::class, ["neun"], ["neun"], onDelete = ForeignKey.CASCADE)],
+)
+data class ArchivedCaseEntity(
+    @PrimaryKey val neun: String,
+    val archivedAt: Long,
+)
+
 /** A row of "Mis expedientes". */
 data class CaseSummary(
     @Embedded val case: CaseEntity,
@@ -155,7 +208,11 @@ data class CaseSummary(
     /** The user's label and note (`case_notes`), null when there are none. */
     val label: String? = null,
     val note: String? = null,
-)
+    /** When the user archived it, or null for an active case. */
+    val archivedAt: Long? = null,
+) {
+    val isArchived: Boolean get() = archivedAt != null
+}
 
 /** A "Captura de Información" entry about hearings, for the next-hearing dates. */
 data class HearingEntry(

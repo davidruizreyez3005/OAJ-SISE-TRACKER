@@ -17,18 +17,18 @@ abstract class CaseDao {
             (SELECT COUNT(*) FROM acuerdos a WHERE a.neun = c.neun) AS acuerdoCount,
             (SELECT COUNT(*) FROM acuerdos a WHERE a.neun = c.neun AND a.seen = 0) AS unseenCount,
             (SELECT MAX(a.fechaPublicacion) FROM acuerdos a WHERE a.neun = c.neun) AS latestPublicacion,
-            n.label AS label, n.note AS note
-        FROM cases c LEFT JOIN case_notes n ON n.neun = c.neun
+            n.label AS label, n.note AS note, ar.archivedAt AS archivedAt
+        FROM cases c LEFT JOIN case_notes n ON n.neun = c.neun LEFT JOIN archived_cases ar ON ar.neun = c.neun
         ORDER BY latestPublicacion IS NULL, latestPublicacion DESC, c.addedAt DESC
         """,
     )
     abstract fun observeSummaries(): Flow<List<CaseSummary>>
 
-    /** Every saved case's hearing entries in "Captura de Información", in page order (see Audiencias). */
+    /** Every active case's hearing entries in "Captura de Información", in page order (see Audiencias). */
     @Query(
         """
         SELECT neun, section, group_index, label, value FROM captura
-        WHERE label LIKE '%audiencia%' ORDER BY neun, position
+        WHERE label LIKE '%audiencia%' AND neun NOT IN (SELECT neun FROM archived_cases) ORDER BY neun, position
         """,
     )
     abstract fun observeHearingEntries(): Flow<List<HearingEntry>>
@@ -36,10 +36,44 @@ abstract class CaseDao {
     @Query(
         """
         SELECT neun, section, group_index, label, value FROM captura
-        WHERE label LIKE '%audiencia%' ORDER BY neun, position
+        WHERE label LIKE '%audiencia%' AND neun NOT IN (SELECT neun FROM archived_cases) ORDER BY neun, position
         """,
     )
     abstract suspend fun getHearingEntries(): List<HearingEntry>
+
+    /** The dates the user added to active cases. */
+    @Query("SELECT * FROM case_dates WHERE neun NOT IN (SELECT neun FROM archived_cases) ORDER BY fecha, hora, id")
+    abstract fun observeActiveDates(): Flow<List<OwnDateEntity>>
+
+    @Query("SELECT * FROM case_dates WHERE neun NOT IN (SELECT neun FROM archived_cases) ORDER BY fecha, hora, id")
+    abstract suspend fun getActiveDates(): List<OwnDateEntity>
+
+    @Query("SELECT * FROM case_dates WHERE neun = :neun ORDER BY fecha, hora, id")
+    abstract fun observeDates(neun: String): Flow<List<OwnDateEntity>>
+
+    @Query("SELECT * FROM case_dates WHERE neun = :neun ORDER BY fecha, hora, id")
+    abstract suspend fun getDates(neun: String): List<OwnDateEntity>
+
+    @Upsert
+    abstract suspend fun upsertDate(date: OwnDateEntity)
+
+    @Query("DELETE FROM case_dates WHERE id = :id")
+    abstract suspend fun deleteDate(id: Long)
+
+    @Query("SELECT archivedAt FROM archived_cases WHERE neun = :neun")
+    abstract fun observeArchivedAt(neun: String): Flow<Long?>
+
+    @Query("SELECT archivedAt FROM archived_cases WHERE neun = :neun")
+    abstract suspend fun getArchivedAt(neun: String): Long?
+
+    @Upsert
+    abstract suspend fun archive(row: ArchivedCaseEntity)
+
+    @Query("DELETE FROM archived_cases WHERE neun = :neun")
+    abstract suspend fun unarchive(neun: String)
+
+    @Query("SELECT * FROM case_notes WHERE neun = :neun")
+    abstract suspend fun getNote(neun: String): CaseNoteEntity?
 
     @Query("SELECT * FROM case_notes WHERE neun = :neun")
     abstract fun observeNote(neun: String): Flow<CaseNoteEntity?>
@@ -84,6 +118,10 @@ abstract class CaseDao {
 
     @Query("SELECT * FROM cases ORDER BY addedAt")
     abstract suspend fun getCases(): List<CaseEntity>
+
+    /** The cases the automatic check looks at. */
+    @Query("SELECT * FROM cases WHERE neun NOT IN (SELECT neun FROM archived_cases) ORDER BY addedAt")
+    abstract suspend fun getActiveCases(): List<CaseEntity>
 
     @Upsert
     abstract suspend fun upsertCase(case: CaseEntity)
@@ -144,6 +182,15 @@ abstract class CaseDao {
 
     @Query("SELECT * FROM captura WHERE neun = :neun ORDER BY position")
     abstract fun observeCaptura(neun: String): Flow<List<CapturaEntryEntity>>
+
+    @Query("SELECT * FROM resoluciones WHERE neun = :neun ORDER BY position")
+    abstract suspend fun getResoluciones(neun: String): List<ResolucionEntity>
+
+    @Query("SELECT * FROM asuntos_relacionados WHERE neun = :neun ORDER BY position")
+    abstract suspend fun getRelacionados(neun: String): List<AsuntoRelacionadoEntity>
+
+    @Query("SELECT * FROM captura WHERE neun = :neun ORDER BY position")
+    abstract suspend fun getCaptura(neun: String): List<CapturaEntryEntity>
 
     @Query("DELETE FROM resoluciones WHERE neun = :neun")
     abstract suspend fun deleteResoluciones(neun: String)

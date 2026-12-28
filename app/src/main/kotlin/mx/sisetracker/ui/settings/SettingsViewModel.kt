@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.io.File
+import java.io.IOException
 import java.time.LocalDateTime
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -17,6 +18,9 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import mx.sisetracker.container
+import mx.sisetracker.data.backup.BackupException
+import mx.sisetracker.data.backup.CaseBackup
+import mx.sisetracker.data.backup.RestoreResult
 import mx.sisetracker.data.capture.CaptureStore
 import mx.sisetracker.data.capture.DownloadsSaver
 import mx.sisetracker.data.catalog.CatalogRepository
@@ -40,6 +44,8 @@ data class SettingsUiState(
     val hearingReminders: Boolean = true,
     val appLock: Boolean = false,
     val theme: ThemeMode = ThemeMode.SYSTEM,
+    /** When the user last kept a backup; null if never. */
+    val lastBackupAt: Long? = null,
     val catalogsCleared: Boolean = false,
     val captureEnabled: Boolean = false,
     val captureCount: Int = 0,
@@ -57,10 +63,31 @@ sealed interface SettingsMessage {
 
     /** The two daily checks need [CheckSchedule.MIN_APART] between them. */
     data object TimesTooClose : SettingsMessage
+
+    data object BackupFailed : SettingsMessage
+
+    data class Restored(val result: RestoreResult) : SettingsMessage
 }
 
 /** A file for the share sheet or the "save as" picker, with its type. */
 data class OutgoingFile(val file: File, val mimeType: String)
+
+/** Where "Respaldo" is: one dialog at a time. Passwords are never kept here. */
+sealed interface BackupStep {
+    data object NewPassword : BackupStep
+
+    data object Creating : BackupStep
+
+    /** The encrypted file is ready to keep somewhere. */
+    data class Created(val file: OutgoingFile) : BackupStep
+
+    /** [failed] says why the last try didn't open it. */
+    data class Password(val uri: Uri, val failed: BackupException.Reason? = null) : BackupStep
+
+    data object Restoring : BackupStep
+}
+
+private data class UserPrefs(val reminders: Boolean, val lock: Boolean, val theme: ThemeMode, val lastBackupAt: Long?)
 
 private data class CheckPrefs(
     val enabled: Boolean,
@@ -78,6 +105,8 @@ class SettingsViewModel(
     private val crawlScheduler: CatalogCrawlScheduler,
     private val saver: DownloadsSaver,
     private val transfer: CaseListTransfer,
+    private val backup: CaseBackup,
+    private val now: () -> Long = System::currentTimeMillis,
 ) : ViewModel() {
     private val catalogsCleared = MutableStateFlow(false)
     private val captureCount = MutableStateFlow(0)
@@ -104,19 +133,20 @@ class SettingsViewModel(
                 catalogsCleared,
                 ::CheckPrefs,
             ),
-            combine(settings.hearingReminders, settings.appLock, settings.themeMode, ::Triple),
+            combine(settings.hearingReminders, settings.appLock, settings.themeMode, settings.lastBackupAt, ::UserPrefs),
             combine(settings.captureEnabled, captureCount, ::Pair),
             combine(settings.crawlEnabled, settings.crawlStatus, ::Pair),
-        ) { check, (reminders, lock, theme), (capture, count), (crawl, crawlStatus) ->
+        ) { check, prefs, (capture, count), (crawl, crawlStatus) ->
             SettingsUiState(
                 loaded = true,
                 dailyCheck = check.enabled,
                 schedule = check.schedule,
                 nextCheck = scheduler.nextRunAt(check.schedule, check.lastRunAt).takeIf { check.enabled },
                 lastCheck = check.report,
-                hearingReminders = reminders,
-                appLock = lock,
-                theme = theme,
+                hearingReminders = prefs.reminders,
+                appLock = prefs.lock,
+                theme = prefs.theme,
+                lastBackupAt = prefs.lastBackupAt,
                 catalogsCleared = check.cleared,
                 captureEnabled = capture,
                 captureCount = count,
@@ -175,9 +205,68 @@ class SettingsViewModel(
         }
     }
 
+    private val _backupStep = MutableStateFlow<BackupStep?>(null)
+
+    /** The backup dialog to show, if any. */
+    val backupStep: StateFlow<BackupStep?> = _backupStep.asStateFlow()
+
+    fun onCreateBackup() {
+        _backupStep.value = BackupStep.NewPassword
+    }
+
+    /** Encrypts everything saved with [password]: only the user has it. */
+    fun onBackupPassword(password: String) {
+        _backupStep.value = BackupStep.Creating
+        viewModelScope.launch {
+            _backupStep.value = try {
+                val file = backup.create(password.toCharArray())
+                if (file == null) _message.value = SettingsMessage.NothingToExport
+                file?.let { BackupStep.Created(OutgoingFile(it, CaseBackup.MIME_TYPE)) }
+            } catch (e: IOException) {
+                _message.value = SettingsMessage.BackupFailed
+                null
+            }
+        }
+    }
+
+    fun onSaveBackup(file: OutgoingFile) {
+        _backupStep.value = null
+        viewModelScope.launch { save(file) }
+    }
+
+    fun onShareBackup(file: OutgoingFile) {
+        _backupStep.value = null
+        _shareFile.value = file
+        viewModelScope.launch { settings.setLastBackupAt(now()) }
+    }
+
+    /** A backup the user picked: its password is next. */
+    fun onRestoreFile(uri: Uri) {
+        _backupStep.value = BackupStep.Password(uri)
+    }
+
+    fun onRestorePassword(uri: Uri, password: String) {
+        _backupStep.value = BackupStep.Restoring
+        viewModelScope.launch {
+            _backupStep.value = try {
+                _message.value = SettingsMessage.Restored(backup.restore(uri, password.toCharArray()))
+                null
+            } catch (e: BackupException) {
+                BackupStep.Password(uri, e.reason)
+            } catch (e: IOException) {
+                BackupStep.Password(uri, BackupException.Reason.DAMAGED)
+            }
+        }
+    }
+
+    fun onBackupDismissed() {
+        _backupStep.value = null
+    }
+
     private suspend fun save(outgoing: OutgoingFile) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val saved = saver.saveToDownloads(outgoing.file, outgoing.mimeType)
+            if (saved) noteBackup(outgoing.file)
             _message.value = if (saved) SettingsMessage.Saved(outgoing.file.name) else SettingsMessage.SaveFailed
         } else {
             pendingSave = outgoing.file
@@ -195,8 +284,15 @@ class SettingsViewModel(
         pendingSave = null
         if (uri == null) return
         viewModelScope.launch {
-            _message.value = if (saver.saveTo(uri, file)) SettingsMessage.Saved(file.name) else SettingsMessage.SaveFailed
+            val saved = saver.saveTo(uri, file)
+            if (saved) noteBackup(file)
+            _message.value = if (saved) SettingsMessage.Saved(file.name) else SettingsMessage.SaveFailed
         }
+    }
+
+    /** A backup counts once it's somewhere the user can find it. */
+    private suspend fun noteBackup(file: File) {
+        if (file.extension == CaseBackup.EXTENSION) settings.setLastBackupAt(now())
     }
 
     fun onMessageShown() {
@@ -279,6 +375,7 @@ class SettingsViewModel(
                     c.catalogCrawlScheduler,
                     c.downloadsSaver,
                     c.caseListTransfer,
+                    c.caseBackup,
                 )
             }
         }

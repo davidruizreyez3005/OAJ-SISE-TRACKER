@@ -192,6 +192,13 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[READING_SIZE] = size.coerceIn(READING_SCALES.indices) }
     }
 
+    /** When the user last saved or shared a backup (epoch millis). */
+    val lastBackupAt: Flow<Long?> = dataStore.data.map { it[LAST_BACKUP] }
+
+    suspend fun setLastBackupAt(time: Long) {
+        dataStore.edit { it[LAST_BACKUP] = time }
+    }
+
     suspend fun setDailyCheckEnabled(enabled: Boolean) {
         dataStore.edit { it[DAILY_CHECK] = enabled }
     }
@@ -247,6 +254,7 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val CHECK_TIME_1 = intPreferencesKey("check_time_1")
         private val CHECK_TIME_2 = intPreferencesKey("check_time_2")
         private val LAST_BACKGROUND_CHECK = longPreferencesKey("last_background_check")
+        private val LAST_BACKUP = longPreferencesKey("last_backup")
         private val NOTIFICATION_PROMPT_DISMISSED = booleanPreferencesKey("notification_prompt_dismissed")
         private val CAPTURE = booleanPreferencesKey("capture_catalog_pages")
         private val CRAWL = booleanPreferencesKey("catalog_crawl")

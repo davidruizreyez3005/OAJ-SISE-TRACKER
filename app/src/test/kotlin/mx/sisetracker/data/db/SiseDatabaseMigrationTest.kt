@@ -6,8 +6,10 @@ import androidx.sqlite.db.SupportSQLiteOpenHelper
 import androidx.sqlite.db.framework.FrameworkSQLiteOpenHelperFactory
 import java.io.File
 import java.time.LocalDate
+import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import mx.sisetracker.data.dates.DateType
 import mx.sisetracker.testing.ftsOrdenes
 import org.json.JSONObject
 import org.junit.After
@@ -112,5 +114,39 @@ class SiseDatabaseMigrationTest {
         dao.insertPending(listOf(PendingCaseEntity("https://example/293", "18", "11", "293/2026", addedAt = 2000, notFound = false)))
         assertEquals("Cliente A", dao.observeSummaries().first().single().label)
         assertEquals("293/2026", dao.getPending().single().expediente)
+    }
+
+    @Test
+    fun `version 3 migrates to 4 keeping everything and adding dates and archived cases`() = runTest {
+        createVersion(3)
+
+        val db = Room.databaseBuilder(context, SiseDatabase::class.java, name)
+            .addMigrations(*SiseDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+            .also { room = it }
+        val dao = db.caseDao()
+
+        assertEquals("1183/2025", dao.getCase("40612904")?.expediente)
+        assertEquals(listOf(38), db.ftsOrdenes("colegiado"))
+        assertEquals(1, dao.getActiveCases().size)
+        dao.upsertDate(
+            OwnDateEntity(
+                neun = "40612904",
+                type = DateType.VENCIMIENTO,
+                fecha = LocalDate.of(2026, 1, 15),
+                hora = LocalTime.of(14, 30),
+                description = "Contestar",
+                remindDaysBefore = 1,
+                updatedAt = 2000,
+            ),
+        )
+        assertEquals(LocalTime.of(14, 30), dao.getDates("40612904").single().hora)
+        dao.archive(ArchivedCaseEntity("40612904", 3000))
+        assertEquals(3000L, dao.observeSummaries().first().single().archivedAt)
+        assertEquals(emptyList<CaseEntity>(), dao.getActiveCases())
+        dao.deleteCase("40612904")
+        assertEquals(emptyList<OwnDateEntity>(), dao.getDates("40612904"))
+        assertNull(dao.getArchivedAt("40612904"))
     }
 }

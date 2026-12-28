@@ -23,9 +23,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import mx.sisetracker.BuildConfig
-import mx.sisetracker.core.Audiencia
 import mx.sisetracker.core.CaseUrl
-import mx.sisetracker.core.TipoAudiencia
+import mx.sisetracker.data.backup.CaseBackup
 import mx.sisetracker.data.capture.CaptureStore
 import mx.sisetracker.data.capture.DownloadsSaver
 import mx.sisetracker.data.cases.CaseRepository
@@ -34,6 +33,8 @@ import mx.sisetracker.data.catalog.CatalogRepository
 import mx.sisetracker.data.check.CheckSchedule
 import mx.sisetracker.data.check.DailyCheckScheduler
 import mx.sisetracker.data.crawl.CatalogCrawlScheduler
+import mx.sisetracker.data.dates.CaseDate
+import mx.sisetracker.data.dates.DateType
 import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.CaseSummary
 import mx.sisetracker.data.db.SiseDatabase
@@ -191,14 +192,14 @@ class SavedListScreensTest {
     }
 
     @Test
-    fun `the hearings tab lists every coming hearing and opens its case`() {
+    fun `the agenda lists every coming hearing and opens its case`() {
         runBlocking {
             repository.save(url, page)
             repository.setNote(neun, "Cliente A", "")
         }
         var opened: String? = null
         // Before both of its hearings.
-        val viewModel = AgendaViewModel(repository, settings, today = { today })
+        val viewModel = AgendaViewModel(repository, settings, now = { today.atTime(8, 0) })
         compose.setContent { SiseTrackerTheme { AgendaScreen(onOpenCase = { opened = it }, viewModel = viewModel) } }
 
         waitForText("Diciembre 2025")
@@ -211,11 +212,11 @@ class SavedListScreensTest {
     }
 
     @Test
-    fun `the hearings tab says when there are none`() {
-        val viewModel = AgendaViewModel(repository, settings, today = { today })
+    fun `the agenda says when there is nothing`() {
+        val viewModel = AgendaViewModel(repository, settings, now = { today.atTime(8, 0) })
         compose.setContent { SiseTrackerTheme(darkTheme = true) { AgendaScreen(onOpenCase = {}, viewModel = viewModel) } }
 
-        waitForText("Sin audiencias próximas")
+        waitForText("Sin fechas próximas")
         compose.onRoot().saveScreenshot("agenda_empty_dark")
     }
 
@@ -227,9 +228,9 @@ class SavedListScreensTest {
 
         waitForText("Orden: Actividad reciente")
         compose.onNodeWithText("Orden: Actividad reciente").performClick()
-        compose.onNodeWithText("Próxima audiencia").performClick()
+        compose.onNodeWithText("Próxima fecha").performClick()
 
-        waitForText("Orden: Próxima audiencia")
+        waitForText("Orden: Próxima fecha")
         assertEquals(CaseSort.HEARING, runBlocking { settings.caseSort.first() })
     }
 
@@ -242,7 +243,7 @@ class SavedListScreensTest {
                 unseenCount = 0,
                 latestPublicacion = null,
             ),
-            hearing?.let { Audiencia(TipoAudiencia.CONSTITUCIONAL, it) },
+            hearing?.let { CaseDate(DateType.CONSTITUCIONAL, it) },
         )
         val cases = listOf(
             case("10/2025", "Juzgado Segundo", 1, null),
@@ -264,7 +265,7 @@ class SavedListScreensTest {
             repository.save(url, page)
             repository.setNote(neun, "Cliente A", "Llamar antes de la audiencia.")
         }
-        val viewModel = CaseViewModel(neun, repository, today = { today })
+        val viewModel = CaseViewModel(neun, repository, now = { today.atTime(8, 0) })
         compose.setContent {
             SiseTrackerTheme {
                 CaseScreen(onBack = {}, onOpenAcuerdo = {}, onSearchRelated = {}, onOpenCase = {}, viewModel = viewModel)
@@ -277,7 +278,7 @@ class SavedListScreensTest {
         compose.onRoot().saveScreenshot("case_header_note_light")
 
         compose.onNodeWithText("Etiqueta y nota").performClick()
-        waitForText("Solo se guardan en este teléfono y no se exportan.")
+        waitForText("Se guardan en este teléfono. Solo salen de él en un respaldo cifrado con tu contraseña.")
         compose.onNodeWithText("Etiqueta").performTextClearance()
         compose.onNodeWithText("Etiqueta").performTextInput("Cliente B")
         compose.onNode(isDialog()).saveScreenshot("case_note_sheet_light")
@@ -305,6 +306,7 @@ class SavedListScreensTest {
             CatalogCrawlScheduler { WorkManager.getInstance(context) },
             DownloadsSaver(context),
             CaseListTransfer(context, repository, File(context.cacheDir, "shared-test")),
+            CaseBackup(context, db, File(context.cacheDir, "shared-test"), iterations = 1_000),
         )
         compose.setContent { SiseTrackerTheme { SettingsScreen(viewModel = viewModel) } }
 
@@ -343,7 +345,7 @@ class SavedListScreensTest {
                 download.value = DownloadState.Idle
             }
         }
-        val viewModel = CaseViewModel(neun, repository, downloads, today = { today })
+        val viewModel = CaseViewModel(neun, repository, downloads, now = { today.atTime(8, 0) })
         compose.setContent {
             SiseTrackerTheme {
                 CaseScreen(onBack = {}, onOpenAcuerdo = {}, onSearchRelated = {}, onOpenCase = {}, viewModel = viewModel)
@@ -384,6 +386,7 @@ class SavedListScreensTest {
             CatalogCrawlScheduler { WorkManager.getInstance(context) },
             DownloadsSaver(context),
             CaseListTransfer(context, repository, File(context.cacheDir, "shared-test")),
+            CaseBackup(context, db, File(context.cacheDir, "shared-test"), iterations = 1_000),
         )
         compose.setContent { SiseTrackerTheme { SettingsScreen(viewModel = viewModel) } }
 

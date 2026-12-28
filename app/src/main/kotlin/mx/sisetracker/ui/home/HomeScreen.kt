@@ -24,6 +24,8 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.AssistChip
@@ -48,6 +50,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -63,13 +66,12 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.LocalDate
-import java.time.temporal.ChronoUnit
 import java.util.Locale
 import kotlinx.coroutines.launch
 import mx.sisetracker.R
-import mx.sisetracker.core.Audiencia
 import mx.sisetracker.core.CaseUrl
 import mx.sisetracker.core.SiseDates
+import mx.sisetracker.data.dates.CaseDate
 import mx.sisetracker.data.settings.CaseSort
 import mx.sisetracker.ui.components.CasesIllustration
 import mx.sisetracker.ui.components.FeatureCard
@@ -83,17 +85,19 @@ import mx.sisetracker.ui.components.SiseCard
 import mx.sisetracker.ui.components.StatusBarSpace
 import mx.sisetracker.ui.components.StepRow
 import mx.sisetracker.ui.components.cardNameLines
-import mx.sisetracker.ui.components.hearingLine
-import mx.sisetracker.ui.components.hearingWhen
-import mx.sisetracker.ui.components.labelRes
+import mx.sisetracker.ui.components.dateLine
+import mx.sisetracker.ui.components.dateTitle
+import mx.sisetracker.ui.components.dateWhen
+import mx.sisetracker.ui.components.isSoon
 import mx.sisetracker.ui.components.portalErrorText
 import mx.sisetracker.ui.components.rememberNotificationPermission
 import mx.sisetracker.ui.components.rememberPasteCaseLink
 import mx.sisetracker.ui.theme.LocalBrandColors
 
 /**
- * "Mis expedientes": the next hearing, one box to find a saved case, the
- * cases with news first, then the rest, and the imported links still to load.
+ * "Mis expedientes": the next date, one box to find a saved case, the cases
+ * with news first, then the imported links still to load and the rest, and
+ * the archived ones folded at the end.
  */
 @Composable
 fun HomeScreen(
@@ -105,6 +109,7 @@ fun HomeScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val notifications = rememberNotificationPermission()
+    var showArchived by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val pasteLink = rememberPasteCaseLink(snackbarHostState, onCaseLinkFound)
 
@@ -177,15 +182,15 @@ fun HomeScreen(
                 item(key = "empty") { EmptyHome(onSearchClick = onSearchClick, onPasteLink = pasteLink) }
                 return@LazyColumn
             }
-            val soon = state.soonHearing
-            val hearing = soon?.nextHearing
-            if (soon != null && hearing != null && !state.isFiltering) {
-                item(key = "hearing") {
-                    HearingCard(
-                        case = soon,
-                        hearing = hearing,
+            val soonest = state.soonest
+            val nextDate = soonest?.nextDate
+            if (soonest != null && nextDate != null && !state.isFiltering) {
+                item(key = "next-date") {
+                    NextDateCard(
+                        case = soonest,
+                        date = nextDate,
                         today = state.today,
-                        onClick = { onOpenCase(soon.summary.case.neun) },
+                        onClick = { onOpenCase(soonest.summary.case.neun) },
                         modifier = Modifier
                             .padding(horizontal = 16.dp)
                             .animateItem(),
@@ -269,7 +274,20 @@ fun HomeScreen(
                 }
                 cases(state.rest, state.today, onOpenCase)
             }
-            if (state.savedCount > 0 && state.cases.isEmpty()) {
+            if (state.archived.isNotEmpty()) {
+                // What the user types is looked for here too, so a match shows without unfolding.
+                val open = showArchived || state.filter.isNotBlank()
+                item(key = "archived", contentType = "archived") {
+                    ArchivedHeader(
+                        count = state.archived.size,
+                        open = open,
+                        onClick = { showArchived = !showArchived },
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+                if (open) cases(state.archived, state.today, onOpenCase)
+            }
+            if (state.isFiltering && state.cases.isEmpty() && state.archived.isEmpty() && state.pending.isEmpty()) {
                 item(key = "no-match") {
                     Text(
                         stringResource(R.string.home_filter_no_match),
@@ -283,11 +301,38 @@ fun HomeScreen(
     }
 }
 
+/** "Archivados (3)": shows or folds them. */
+@Composable
+private fun ArchivedHeader(count: Int, open: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .heightIn(min = 48.dp)
+            .padding(horizontal = 20.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(painterResource(R.drawable.ic_archive), contentDescription = null, tint = colors.secondary, modifier = Modifier.size(20.dp))
+        SectionLabel(
+            stringResource(R.string.home_archived_section, count),
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 10.dp),
+        )
+        Icon(
+            if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+            contentDescription = stringResource(if (open) R.string.action_collapse else R.string.action_expand),
+            tint = colors.onSurfaceVariant,
+        )
+    }
+}
+
 /** "3 expedientes · 2 acuerdos nuevos", or nothing before the first case. */
 @Composable
 private fun homeSummary(state: HomeUiState): String? {
     if (state.savedCount == 0) return null
-    val cases = pluralStringResource(R.plurals.home_stat_cases, state.savedCount, state.savedCount)
+    val cases = pluralStringResource(R.plurals.home_stat_cases, state.activeCount, state.activeCount)
     val news = if (state.unseenTotal > 0) {
         pluralStringResource(R.plurals.home_stat_new, state.unseenTotal, state.unseenTotal)
     } else {
@@ -320,15 +365,15 @@ private fun LazyListScope.cases(cases: List<HomeCase>, today: LocalDate, onOpenC
     }
 }
 
-/** The next hearing within a week, in guinda: what the user can least afford to miss. */
+/** The next date within a week, in guinda: what the user can least afford to miss. */
 @Composable
-private fun HearingCard(case: HomeCase, hearing: Audiencia, today: LocalDate, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun NextDateCard(case: HomeCase, date: CaseDate, today: LocalDate, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val brand = LocalBrandColors.current
     val summary = case.summary
     FeatureCard(onClick = onClick, modifier = modifier) {
-        Text(stringResource(hearing.tipo.labelRes()), style = MaterialTheme.typography.labelLarge, color = brand.goldOnFeature)
+        Text(dateTitle(date), style = MaterialTheme.typography.labelLarge, color = brand.goldOnFeature)
         Text(
-            hearingWhen(LocalResources.current, hearing, today).replaceFirstChar { it.titlecase(Locale.ROOT) },
+            dateWhen(LocalResources.current, date, today).replaceFirstChar { it.titlecase(Locale.ROOT) },
             style = MaterialTheme.typography.headlineSmall,
             color = brand.onFeature,
         )
@@ -521,7 +566,7 @@ private fun CaseCard(case: HomeCase, today: LocalDate, onClick: () -> Unit, modi
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        case.nextHearing?.let { HearingFact(it, today) }
+        case.nextDate?.let { DateFact(it, today) }
         val latest = summary.latestPublicacion
         Text(
             if (latest != null) {
@@ -545,16 +590,16 @@ private fun CaseCard(case: HomeCase, today: LocalDate, onClick: () -> Unit, modi
     }
 }
 
-/** The next hearing, in gold when it's within a week. */
+/** The next date, in gold when it's within a week. */
 @Composable
-private fun HearingFact(audiencia: Audiencia, today: LocalDate, modifier: Modifier = Modifier) {
-    val soon = ChronoUnit.DAYS.between(today, audiencia.fecha) < HomeViewModel.SOON_DAYS
+private fun DateFact(date: CaseDate, today: LocalDate, modifier: Modifier = Modifier) {
+    val soon = isSoon(date.fecha, today)
     val colors = MaterialTheme.colorScheme
     val color = if (soon) colors.secondary else colors.onSurfaceVariant
     Row(verticalAlignment = Alignment.CenterVertically, modifier = modifier) {
         Icon(painterResource(R.drawable.ic_event), contentDescription = null, tint = color, modifier = Modifier.size(16.dp))
         Text(
-            hearingLine(audiencia, today),
+            dateLine(date, today),
             style = MaterialTheme.typography.bodySmall,
             fontWeight = if (soon) FontWeight.SemiBold else null,
             color = color,
@@ -601,6 +646,13 @@ private fun EmptyHome(onSearchClick: () -> Unit, onPasteLink: () -> Unit) {
             StepRow(2, stringResource(R.string.home_how_2))
             StepRow(3, stringResource(R.string.home_how_3))
         }
+        Text(
+            stringResource(R.string.home_restore_hint),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 16.dp),
+        )
     }
 }
 

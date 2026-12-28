@@ -52,8 +52,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -94,10 +96,10 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 import mx.sisetracker.R
-import mx.sisetracker.core.Audiencia
 import mx.sisetracker.core.OrganoTitle
 import mx.sisetracker.core.SintesisFormat
 import mx.sisetracker.core.SiseDates
+import mx.sisetracker.data.dates.CaseDate
 import mx.sisetracker.data.db.AcuerdoEntity
 import mx.sisetracker.data.db.AsuntoRelacionadoEntity
 import mx.sisetracker.data.db.CapturaEntryEntity
@@ -121,12 +123,13 @@ import mx.sisetracker.ui.components.SiseCard
 import mx.sisetracker.ui.components.SiseMotion
 import mx.sisetracker.ui.components.SiseSheet
 import mx.sisetracker.ui.components.SiseTopAppBar
-import mx.sisetracker.ui.components.hearingLine
+import mx.sisetracker.ui.components.dateLine
 import mx.sisetracker.ui.components.monthYear
 import mx.sisetracker.ui.components.openInBrowser
 import mx.sisetracker.ui.components.portalErrorText
 import mx.sisetracker.ui.components.rememberCollapsingHeaderState
 import mx.sisetracker.ui.components.rememberCopyPortalLink
+import mx.sisetracker.ui.dates.DateSheet
 import mx.sisetracker.ui.theme.LocalBrandColors
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -147,11 +150,22 @@ fun CaseScreen(
     var confirmDelete by remember { mutableStateOf(false) }
     var editingNote by rememberSaveable { mutableStateOf(false) }
     var confirmDownload by remember { mutableStateOf(false) }
+    var confirmArchive by remember { mutableStateOf(false) }
+    // The date being edited by id, 0 for a new one, null for none: the sheet survives rotation.
+    var editingDate by rememberSaveable { mutableStateOf<Long?>(null) }
 
     val message = state.message?.let { messageText(it) }
+    val undo = stringResource(R.string.action_undo)
     LaunchedEffect(state.message) {
-        if (message != null) {
-            snackbarHostState.showSnackbar(message)
+        val shown = state.message
+        if (message != null && shown != null) {
+            val undoable = shown is CaseMessage.Archived || shown is CaseMessage.DateDeleted
+            val result = snackbarHostState.showSnackbar(
+                message,
+                actionLabel = if (undoable) undo else null,
+                duration = SnackbarDuration.Short,
+            )
+            if (result == SnackbarResult.ActionPerformed) viewModel.onUndo(shown)
             viewModel.onMessageShown()
         }
     }
@@ -190,6 +204,24 @@ fun CaseScreen(
                                 },
                             )
                             DropdownMenuItem(
+                                text = { Text(stringResource(if (state.archived) R.string.case_unarchive else R.string.case_archive)) },
+                                leadingIcon = {
+                                    Icon(
+                                        painterResource(if (state.archived) R.drawable.ic_unarchive else R.drawable.ic_archive),
+                                        contentDescription = null,
+                                    )
+                                },
+                                onClick = {
+                                    menuOpen = false
+                                    when {
+                                        state.archived -> viewModel.setArchived(false)
+                                        // Its reminders stop: say so before a date is missed.
+                                        state.dates.isNotEmpty() -> confirmArchive = true
+                                        else -> viewModel.setArchived(true)
+                                    }
+                                },
+                            )
+                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.case_delete)) },
                                 leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                                 onClick = {
@@ -216,6 +248,8 @@ fun CaseScreen(
             }
         } else {
             val header = rememberCollapsingHeaderState()
+            val pager = rememberPagerState { TAB_COUNT }
+            val scope = rememberCoroutineScope()
             // Pull to refresh wraps everything, so the header opens before the pull starts.
             PullToRefreshBox(
                 isRefreshing = state.refreshing,
@@ -230,11 +264,21 @@ fun CaseScreen(
                         .nestedScroll(header.connection),
                 ) {
                     CollapsingHeader(header) {
+                        if (state.archived) {
+                            MessageCard(
+                                stringResource(R.string.case_archived),
+                                icon = painterResource(R.drawable.ic_archive),
+                                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            ) {
+                                TextButton(onClick = { viewModel.setArchived(false) }) { Text(stringResource(R.string.case_unarchive)) }
+                            }
+                        }
                         CaseHeader(
                             case = case,
                             note = state.note,
-                            nextHearing = state.nextHearing,
+                            nextDate = state.nextDate,
                             today = state.today,
+                            onOpenDates = { scope.launch { pager.animateScrollToPage(DATES_TAB) } },
                             onEditNote = { editingNote = true },
                             onDownload = { confirmDownload = true },
                         )
@@ -255,7 +299,6 @@ fun CaseScreen(
                             onDismiss = viewModel::onDownloadDismissed,
                         )
                     }
-                    val pager = rememberPagerState { TAB_COUNT }
                     CaseTabs(state, pager)
                     // Swipe between the tabs.
                     HorizontalPager(
@@ -266,6 +309,8 @@ fun CaseScreen(
                     ) { page ->
                         if (page == 0) {
                             AcuerdoList(state.acuerdos, state.newOrdenes, onOpenAcuerdo)
+                        } else if (page == DATES_TAB) {
+                            CaseDatesTab(state, onAdd = { editingDate = 0 }, onEdit = { editingDate = it.id })
                         } else {
                             LazyColumn(
                                 modifier = Modifier.fillMaxSize(),
@@ -273,8 +318,8 @@ fun CaseScreen(
                                 verticalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
                                 when (page) {
-                                    1 -> resoluciones(state.resoluciones) { url -> context.openInBrowser(url, toolbarColor) }
-                                    2 -> relacionados(state.relacionados, state.savedNeuns, onSearchRelated, onOpenCase)
+                                    2 -> resoluciones(state.resoluciones) { url -> context.openInBrowser(url, toolbarColor) }
+                                    3 -> relacionados(state.relacionados, state.savedNeuns, onSearchRelated, onOpenCase)
                                     else -> captura(case, state.captura)
                                 }
                             }
@@ -290,6 +335,40 @@ fun CaseScreen(
             note = state.note,
             onSave = viewModel::saveNote,
             onDismiss = { editingNote = false },
+        )
+    }
+
+    editingDate?.let { id ->
+        val date = (state.dates.mapNotNull { it.own } + state.pastDates).firstOrNull { it.id == id }
+        // Loaded and not there: deleted meanwhile.
+        if (id == 0L || date != null) {
+            DateSheet(
+                date = date,
+                onSave = { viewModel.saveDate(it, id) },
+                onDelete = date?.let { { viewModel.deleteDate(it) } },
+                onDismiss = { editingDate = null },
+                now = state.now,
+            )
+        }
+    }
+
+    if (confirmArchive) {
+        AlertDialog(
+            onDismissRequest = { confirmArchive = false },
+            icon = { Icon(painterResource(R.drawable.ic_archive), contentDescription = null) },
+            title = { Text(stringResource(R.string.case_archive_title)) },
+            text = { Text(pluralStringResource(R.plurals.case_archive_dates, state.dates.size, state.dates.size)) },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        confirmArchive = false
+                        viewModel.setArchived(true)
+                    },
+                ) { Text(stringResource(R.string.case_archive)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmArchive = false }) { Text(stringResource(R.string.action_cancel)) }
+            },
         )
     }
 
@@ -347,6 +426,8 @@ private fun messageText(message: CaseMessage): String = when (message) {
     }
     CaseMessage.NotFoundOnPortal -> stringResource(R.string.case_not_found_on_portal)
     is CaseMessage.Failed -> portalErrorText(message.error, message.location)
+    CaseMessage.Archived -> stringResource(R.string.case_archived_done)
+    is CaseMessage.DateDeleted -> stringResource(R.string.date_deleted)
 }
 
 /** Under the header while the case downloads, and until its result is dismissed. */
@@ -400,7 +481,7 @@ private fun DownloadCard(
 private val checkedFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 
 /**
- * What the case is, its next hearing, the user's label and note, and the two
+ * What the case is, its next date, the user's label and note, and the two
  * things to do with it. It scrolls away before the lists; the bar keeps the
  * expediente. The case's own numbers are on the "Datos" tab.
  */
@@ -409,8 +490,9 @@ private val checkedFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 private fun CaseHeader(
     case: CaseEntity,
     note: CaseNoteEntity?,
-    nextHearing: Audiencia?,
+    nextDate: CaseDate?,
     today: LocalDate,
+    onOpenDates: () -> Unit,
     onEditNote: () -> Unit,
     onDownload: () -> Unit,
 ) {
@@ -423,9 +505,16 @@ private fun CaseHeader(
             Text(case.tipoAsuntoName, style = MaterialTheme.typography.labelLarge, color = colors.secondary)
             Text(case.organoName, style = MaterialTheme.typography.titleMedium)
         }
-        nextHearing?.let { hearing ->
-            HeaderRow(painterResource(R.drawable.ic_event), colors.primary) {
-                Text(hearingLine(hearing, today), style = MaterialTheme.typography.titleSmall, color = colors.primary)
+        nextDate?.let { date ->
+            HeaderRow(
+                painterResource(R.drawable.ic_event),
+                colors.primary,
+                modifier = Modifier
+                    .clip(MaterialTheme.shapes.small)
+                    .clickable(onClickLabel = stringResource(R.string.case_dates_open), onClick = onOpenDates)
+                    .padding(vertical = 6.dp),
+            ) {
+                Text(dateLine(date, today), style = MaterialTheme.typography.titleSmall, color = colors.primary)
             }
         }
         note?.label?.takeIf { it.isNotEmpty() }?.let { label ->
@@ -471,14 +560,15 @@ private fun CaseHeader(
 }
 
 @Composable
-private fun HeaderRow(icon: Painter, tint: Color, content: @Composable () -> Unit) {
-    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+private fun HeaderRow(icon: Painter, tint: Color, modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Row(modifier = modifier, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
         content()
     }
 }
 
-private const val TAB_COUNT = 4
+private const val TAB_COUNT = 5
+private const val DATES_TAB = 1
 
 /** Names with their counts; they scroll when they don't fit. */
 @Composable
@@ -486,6 +576,7 @@ private fun CaseTabs(state: CaseUiState, pager: PagerState) {
     val scope = rememberCoroutineScope()
     val titles = listOf(
         stringResource(R.string.case_tab_acuerdos, state.acuerdos.size),
+        stringResource(R.string.case_tab_fechas, state.dates.size),
         stringResource(R.string.case_tab_resoluciones, state.resoluciones.size),
         stringResource(R.string.case_tab_relacionados, state.relacionados.size),
         stringResource(R.string.case_tab_datos),

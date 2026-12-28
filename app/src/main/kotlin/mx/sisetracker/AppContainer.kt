@@ -5,6 +5,7 @@ import androidx.room.Room
 import androidx.work.WorkManager
 import java.io.File
 import java.util.concurrent.TimeUnit
+import mx.sisetracker.data.backup.CaseBackup
 import mx.sisetracker.data.capture.CaptureStore
 import mx.sisetracker.data.capture.DownloadsSaver
 import mx.sisetracker.data.cases.CaseRepository
@@ -95,7 +96,7 @@ class AppContainer(private val app: Application) {
         )
     }
 
-    /** Local reminders the day before hearings: no portal requests. */
+    /** Local reminders before hearings and the user's own dates: no portal requests. */
     val hearingReminders: HearingReminders by lazy {
         HearingReminders(
             caseRepository,
@@ -123,6 +124,8 @@ class AppContainer(private val app: Application) {
     }
 
     val caseDownloads: CaseDownloads by lazy { WorkManagerCaseDownloads { WorkManager.getInstance(app) } }
+
+    val caseBackup: CaseBackup by lazy { CaseBackup(app, database, shareDir = File(app.cacheDir, "shared")) }
 
     val caseListTransfer: CaseListTransfer by lazy {
         CaseListTransfer(app, caseRepository, shareDir = File(app.cacheDir, "shared"))

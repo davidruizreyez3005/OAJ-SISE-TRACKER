@@ -56,7 +56,7 @@ Never publish it anywhere else.
    Keep it and its password somewhere safe outside the repo (a password
    manager). Losing it means installed copies can't be updated; anyone who
    has it can sign updates. Check an APK with
-   `apksigner verify --print-certs sise-tracker-v0.4.0.apk`.
+   `apksigner verify --print-certs sise-tracker-v0.5.0.apk`.
 2. Add these repository secrets (Settings → Secrets and variables → Actions):
 
    | Secret | Value |
@@ -74,14 +74,14 @@ Never publish it anywhere else.
 ### Making a release
 
 From the browser: Actions → Release → Run workflow, choose the branch, type
-the version (`0.4.0`). The workflow runs the tests, builds the signed APK,
-creates the tag `v0.4.0` and a release with `sise-tracker-v0.4.0.apk`. Team
+the version (`0.5.0`). The workflow runs the tests, builds the signed APK,
+creates the tag `v0.5.0` and a release with `sise-tracker-v0.5.0.apk`. Team
 members download it from the Releases page and allow installs from that
 source when Android asks. From a computer, pushing a tag does the same:
 
 ```sh
-git tag v0.4.0
-git push origin v0.4.0
+git tag v0.5.0
+git push origin v0.5.0
 ```
 
 Don't rewrite the history of the branch you release from: the versionCode
@@ -100,6 +100,16 @@ touch it. To bring the cases over:
    copy them by hand.
 3. In the old app, turn off the automatic check and the hearing reminders, so
    the portal isn't asked twice and notices don't come twice.
+
+### Changing phones, or losing one
+
+Android's own backup is off, so the only copy of the saved cases is on the
+phone. Ajustes → Respaldo → Crear un respaldo writes everything (cases,
+síntesis, notes, dates) to one file encrypted with a password. Keep a copy
+off the phone. On the new one: Ajustes → Restaurar un respaldo. It adds what's
+missing and never deletes or replaces anything.
+
+Nobody can recover the password, and the file is useless without it.
 
 ### Signing locally
 

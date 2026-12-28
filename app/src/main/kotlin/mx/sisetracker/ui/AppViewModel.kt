@@ -64,9 +64,9 @@ class AppViewModel(
 
     val theme: StateFlow<ThemeMode> = settings.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
 
-    /** Unseen acuerdos across the saved cases: the badge on "Expedientes". */
+    /** Unseen acuerdos across the active cases: the badge on "Expedientes". */
     val unseenCount: StateFlow<Int> = cases.observeSummaries()
-        .map { summaries -> summaries.sumOf { it.unseenCount } }
+        .map { summaries -> summaries.filterNot { it.isArchived }.sumOf { it.unseenCount } }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val _capture = MutableStateFlow<CaptureUiState?>(null)

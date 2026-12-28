@@ -133,7 +133,7 @@
     <string name="case_copy_portal_link">Copiar enlace del portal</string>
     <string name="case_delete">Eliminar expediente</string>
     <string name="case_delete_title">¿Eliminar este expediente?</string>
-    <string name="case_delete_body">Se borrarán de este dispositivo sus acuerdos y síntesis guardados.</string>
+    <string name="case_delete_body">Se borrarán de este teléfono sus acuerdos y síntesis, y también tu nota y tus fechas. Si solo terminó, puedes archivarlo.</string>
     <string name="case_removed">Este expediente ya no está guardado.</string>
     <string name="case_checked">Consultado el %1$s</string>
     <string name="case_tab_acuerdos">Acuerdos %1$d</string>
@@ -243,7 +243,7 @@
     <string name="crawl_status_finished">Recorrido completo.</string>
     <string name="crawl_status_stopped">Detenido. Al reanudarlo, continúa donde se quedó.</string>
     <string name="crawl_status_stopped_error">Detenido tras varios errores. %1$s</string>
-    <string name="settings_privacy">Los expedientes, sus síntesis y tus notas solo están en este teléfono: no se respaldan en la nube ni se transfieren a otro dispositivo.</string>
+    <string name="settings_privacy">Los expedientes, sus síntesis y tus notas solo están en este teléfono: Android no los respalda en la nube ni los pasa a otro dispositivo. Si lo pierdes, solo los recuperas con un respaldo.</string>
 
     <string name="notifications_prompt">Activa las notificaciones para saber cuándo tus expedientes tienen acuerdos nuevos.</string>
     <string name="notifications_allow">Permitir</string>
@@ -263,7 +263,7 @@
     <!-- Export and import of the saved list (links only). -->
     <string name="settings_section_expedientes">Mis expedientes</string>
     <string name="settings_export">Exportar la lista</string>
-    <string name="settings_export_help">Solo los enlaces del portal: sin acuerdos, síntesis ni tus notas. Para otro teléfono o un compañero.</string>
+    <string name="settings_export_help">Solo los enlaces del portal: sin acuerdos, síntesis ni tus notas. Para pasarle expedientes a un compañero.</string>
     <string name="settings_export_empty">Aún no hay expedientes guardados.</string>
     <string name="settings_import">Importar una lista</string>
     <string name="settings_import_help">Desde un archivo exportado. También puedes compartir enlaces del portal con la app.</string>
@@ -316,10 +316,10 @@
     <string name="audiencia_at">%1$s a las %2$s</string>
     <string name="audiencia_reminder_title">%1$s %2$s</string>
     <string name="audiencia_reminder_text">%1$s · %2$s</string>
-    <string name="hearing_channel">Audiencias</string>
-    <string name="hearing_channel_description">Un aviso el día anterior a cada audiencia de tus expedientes guardados. Solo muestra el tipo de audiencia, el día, la hora, el expediente y el órgano.</string>
+    <string name="hearing_channel">Audiencias y fechas</string>
+    <string name="hearing_channel_description">Avisos antes de cada audiencia y de las fechas que agregues. Solo muestran el tipo, el día, la hora, el expediente y el órgano.</string>
     <string name="settings_hearing_reminders">Recordar audiencias</string>
-    <string name="settings_hearing_reminders_help">Un aviso a las 9:00 del día anterior, con los datos ya guardados.</string>
+    <string name="settings_hearing_reminders_help">Un aviso a las 9:00 del día anterior, con los datos ya guardados. Las fechas que agregas tienen su propio aviso.</string>
 
     <!-- Labels, notes and sorting. -->
     <string name="case_note_menu">Etiqueta y nota</string>
@@ -327,11 +327,11 @@
     <string name="case_note_label">Etiqueta</string>
     <string name="case_note_label_help">Corta, para la tarjeta: el cliente, tu número de archivo…</string>
     <string name="case_note_text">Nota</string>
-    <string name="case_note_private">Solo se guardan en este teléfono y no se exportan.</string>
+    <string name="case_note_private">Se guardan en este teléfono. Solo salen de él en un respaldo cifrado con tu contraseña.</string>
     <string name="case_note_edit">Editar la nota</string>
     <string name="home_sort">Orden: %1$s</string>
     <string name="home_sort_activity">Actividad reciente</string>
-    <string name="home_sort_hearing">Próxima audiencia</string>
+    <string name="home_sort_hearing">Próxima fecha</string>
     <string name="home_sort_expediente">Número de expediente</string>
     <string name="home_sort_organo">Órgano</string>
     <string name="home_sort_added">Agregados recientemente</string>
@@ -442,16 +442,16 @@
 
     <!-- The bottom bar, and the hearings of every saved case. -->
     <string name="tab_home">Expedientes</string>
-    <string name="tab_agenda">Audiencias</string>
+    <string name="tab_agenda">Agenda</string>
     <string name="tab_search">Buscar</string>
-    <string name="agenda_reminders_on">Te avisamos el día anterior, a las 9:00.</string>
-    <string name="agenda_reminders_off">Los avisos están desactivados en Ajustes.</string>
-    <string name="agenda_empty_title">Sin audiencias próximas</string>
-    <string name="agenda_empty_body">Ninguno de tus expedientes tiene una audiencia señalada de hoy en adelante.</string>
-    <string name="agenda_empty_no_cases">Aquí verás las audiencias de los expedientes que guardes.</string>
+    <string name="agenda_reminders_on">De las audiencias te avisamos el día anterior, a las 9:00.</string>
+    <string name="agenda_reminders_off">Los avisos de audiencias están desactivados en Ajustes.</string>
+    <string name="agenda_empty_title">Sin fechas próximas</string>
+    <string name="agenda_empty_body">Aquí verás las audiencias que señale el portal y las fechas que agregues con el botón +.</string>
+    <string name="agenda_empty_no_cases">Aquí verás las audiencias de los expedientes que guardes, y las fechas que les agregues.</string>
     <string name="agenda_time">A las %1$s</string>
     <string name="agenda_no_time">Sin hora señalada</string>
-    <string name="agenda_source">Según la Captura de Información del portal en la última consulta de cada expediente. Confirma siempre la fecha en el acuerdo.</string>
+    <string name="agenda_source">Las audiencias vienen de la Captura de Información del portal en la última consulta de cada expediente. Confirma siempre la fecha en el acuerdo.</string>
 
     <!-- Home, search, case and acuerdo screens. -->
     <string name="action_undo">Deshacer</string>
@@ -491,4 +491,89 @@
     <string name="settings_advanced">Catálogos y diagnóstico</string>
     <string name="settings_advanced_help">Listas del portal y capturas para quien desarrolla la app.</string>
     <string name="settings_about">Consulta la información pública del portal SISE. No es una app oficial del Poder Judicial. Tipografía Literata, con licencia SIL Open Font License 1.1.</string>
+
+    <!-- The user's own dates. -->
+    <string name="date_vencimiento">Vencimiento</string>
+    <string name="date_reunion">Reunión</string>
+    <string name="date_otro">Otra fecha</string>
+    <string name="date_add">Agregar fecha</string>
+    <string name="date_edit">Editar fecha</string>
+    <string name="date_choose_case">¿De qué expediente?</string>
+    <string name="date_description">Descripción (opcional)</string>
+    <string name="date_description_help">Por ejemplo: contestar la demanda.</string>
+    <string name="date_pick_day">Elegir día</string>
+    <string name="date_pick_time">Agregar hora</string>
+    <string name="date_no_time">Quitar hora</string>
+    <string name="date_without_time">Sin hora</string>
+    <string name="date_deadline_help">La app no calcula plazos: anota el día que tú hayas calculado.</string>
+    <string name="date_remind">Avisarme</string>
+    <string name="date_remind_none">Sin aviso</string>
+    <string name="date_remind_same_day">El mismo día</string>
+    <string name="date_remind_1">Un día antes</string>
+    <string name="date_remind_3">3 días antes</string>
+    <string name="date_remind_7">Una semana antes</string>
+    <string name="date_reminder">Aviso: %1$s a las %2$s</string>
+    <string name="date_reminder_past">Ese aviso ya pasó. Elige otro para que te avisemos.</string>
+    <string name="date_reminder_blocked">Las notificaciones están desactivadas: no podremos avisarte.</string>
+    <string name="date_private">El aviso muestra el tipo, el día, la hora y el expediente, no la descripción.</string>
+    <string name="date_from_portal">Según el portal</string>
+    <string name="date_deleted">Se eliminó la fecha.</string>
+    <string name="case_tab_fechas">Fechas %1$d</string>
+    <string name="case_dates_open">Ver las fechas</string>
+    <string name="case_no_dates_title">Sin fechas</string>
+    <string name="case_no_dates_body">Agrega vencimientos, reuniones o audiencias, con un aviso. Las audiencias que señale el portal aparecen solas.</string>
+    <string name="case_past_dates">Pasadas</string>
+
+    <!-- Archived cases. -->
+    <string name="case_archive">Archivar</string>
+    <string name="case_unarchive">Reactivar</string>
+    <string name="case_archived">Expediente archivado. No se revisa solo ni avisa de sus fechas.</string>
+    <string name="case_archived_done">Archivado. Está al final de Expedientes.</string>
+    <string name="case_archive_title">¿Archivar este expediente?</string>
+    <plurals name="case_archive_dates">
+        <item quantity="one">Tiene %d fecha próxima. Archivado, no te avisaremos de ella ni de acuerdos nuevos.</item>
+        <item quantity="many">Tiene %d fechas próximas. Archivado, no te avisaremos de ellas ni de acuerdos nuevos.</item>
+        <item quantity="other">Tiene %d fechas próximas. Archivado, no te avisaremos de ellas ni de acuerdos nuevos.</item>
+    </plurals>
+    <string name="home_archived_section">Archivados (%1$d)</string>
+
+    <!-- The encrypted backup. -->
+    <string name="settings_section_respaldo">Respaldo</string>
+    <string name="backup_create">Crear un respaldo</string>
+    <string name="backup_create_help">Un archivo cifrado con todo: expedientes, síntesis, notas y fechas.</string>
+    <string name="backup_last">Último respaldo: %1$s</string>
+    <string name="backup_never">Aún no has hecho ningún respaldo.</string>
+    <string name="backup_create_body">Elige una contraseña. El archivo solo se abre con ella.</string>
+    <string name="backup_password">Contraseña</string>
+    <string name="backup_password_repeat">Repite la contraseña</string>
+    <string name="backup_password_help">Al menos %1$d caracteres. Lo mejor son varias palabras que recuerdes.</string>
+    <string name="backup_password_differs">Las contraseñas no coinciden.</string>
+    <string name="backup_password_show">Mostrar contraseña</string>
+    <string name="backup_password_hide">Ocultar contraseña</string>
+    <string name="backup_password_warning">Guárdala bien: la app no la conserva y nadie puede recuperarla. Sin ella, el respaldo no sirve.</string>
+    <string name="backup_create_action">Crear</string>
+    <string name="backup_creating">Cifrando el respaldo…</string>
+    <string name="backup_created_title">Respaldo listo</string>
+    <string name="backup_created_body">Guarda una copia fuera de este teléfono, por ejemplo en tu correo o tu nube. Si solo está en Descargas, se pierde con el teléfono.</string>
+    <string name="backup_failed">No se pudo crear el respaldo. Revisa que haya espacio en el teléfono.</string>
+    <string name="backup_restore">Restaurar un respaldo</string>
+    <string name="backup_restore_help">Agrega lo que falte en este teléfono. No borra ni cambia lo que ya tienes.</string>
+    <string name="backup_restore_body">Escribe la contraseña con la que creaste el respaldo.</string>
+    <string name="backup_restore_action">Restaurar</string>
+    <string name="backup_restoring">Restaurando…</string>
+    <string name="backup_wrong_password">Con esa contraseña no se abre. Revísala e inténtalo de nuevo.</string>
+    <string name="backup_not_a_backup">Ese archivo no es un respaldo de SISE Tracker 2.</string>
+    <string name="backup_too_new">Este respaldo se hizo con una versión más nueva de la app. Actualízala e inténtalo de nuevo.</string>
+    <string name="backup_damaged">El archivo está incompleto o dañado, no se pudo leer, o falta espacio en el teléfono. No se cambió nada.</string>
+    <plurals name="backup_restored">
+        <item quantity="one">Se agregó %d expediente.</item>
+        <item quantity="many">Se agregaron %d expedientes.</item>
+        <item quantity="other">Se agregaron %d expedientes.</item>
+    </plurals>
+    <plurals name="backup_restored_already">
+        <item quantity="one">%d ya estaba en el teléfono.</item>
+        <item quantity="many">%d ya estaban en el teléfono.</item>
+        <item quantity="other">%d ya estaban en el teléfono.</item>
+    </plurals>
+    <string name="home_restore_hint">¿Cambiaste de teléfono? Restaura tu respaldo en Ajustes.</string>
 </resources>

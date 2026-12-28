@@ -7,6 +7,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import androidx.navigation.toRoute
 import java.time.LocalDate
+import java.time.LocalDateTime
 import java.time.ZoneId
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -18,17 +19,19 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import mx.sisetracker.container
-import mx.sisetracker.core.Audiencia
-import mx.sisetracker.core.Audiencias
 import mx.sisetracker.core.CapturaEntry
 import mx.sisetracker.core.ParseLocation
 import mx.sisetracker.data.cases.CaseRepository
 import mx.sisetracker.data.cases.RefreshResult
+import mx.sisetracker.data.dates.CaseDate
+import mx.sisetracker.data.dates.DateDraft
+import mx.sisetracker.data.dates.DateSources
 import mx.sisetracker.data.db.AcuerdoEntity
 import mx.sisetracker.data.db.AsuntoRelacionadoEntity
 import mx.sisetracker.data.db.CapturaEntryEntity
 import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.CaseNoteEntity
+import mx.sisetracker.data.db.OwnDateEntity
 import mx.sisetracker.data.db.ResolucionEntity
 import mx.sisetracker.data.download.CaseDownloads
 import mx.sisetracker.data.download.DownloadState
@@ -43,6 +46,11 @@ sealed interface CaseMessage {
     data object NotFoundOnPortal : CaseMessage
 
     data class Failed(val error: PortalError, val location: ParseLocation? = null) : CaseMessage
+
+    /** Undone with [CaseViewModel.onUndo], like [DateDeleted]. */
+    data object Archived : CaseMessage
+
+    data class DateDeleted(val date: OwnDateEntity) : CaseMessage
 }
 
 data class CaseUiState(
@@ -55,9 +63,13 @@ data class CaseUiState(
     val resoluciones: List<ResolucionEntity> = emptyList(),
     val relacionados: List<AsuntoRelacionadoEntity> = emptyList(),
     val captura: List<CapturaEntryEntity> = emptyList(),
-    /** The soonest hearing from [today] on, from [captura]. */
-    val nextHearing: Audiencia? = null,
-    val today: LocalDate = LocalDate.now(),
+    /** The portal's hearings and the user's dates from [today] on, soonest first. */
+    val dates: List<CaseDate> = emptyList(),
+    /** The user's dates before [today], latest first. */
+    val pastDates: List<OwnDateEntity> = emptyList(),
+    val now: LocalDateTime = LocalDateTime.now(),
+    /** Put away by the user: no automatic check, no reminders. */
+    val archived: Boolean = false,
     /** The user's label and note. */
     val note: CaseNoteEntity? = null,
     val savedNeuns: Set<String> = emptySet(),
@@ -66,7 +78,12 @@ data class CaseUiState(
     val deleted: Boolean = false,
     /** "Descargar expediente completo": idle unless it's running, or ended during this visit. */
     val download: DownloadState = DownloadState.Idle,
-)
+) {
+    val today: LocalDate get() = now.toLocalDate()
+
+    /** An archived case doesn't announce what's coming. */
+    val nextDate: CaseDate? get() = dates.firstOrNull().takeIf { !archived }
+}
 
 private data class VisitState(
     val newOrdenes: Set<Int> = emptySet(),
@@ -85,7 +102,7 @@ class CaseViewModel(
     private val neun: String,
     private val cases: CaseRepository,
     private val downloads: CaseDownloads? = null,
-    private val today: () -> LocalDate = { LocalDate.now(ZoneId.systemDefault()) },
+    private val now: () -> LocalDateTime = { LocalDateTime.now(ZoneId.systemDefault()) },
 ) : ViewModel() {
     private val visit = MutableStateFlow(VisitState())
 
@@ -96,7 +113,6 @@ class CaseViewModel(
         cases.observeRelacionados(neun),
         cases.observeCaptura(neun),
     ) { case, acuerdos, resoluciones, relacionados, captura ->
-        val today = today()
         CaseUiState(
             loaded = true,
             case = case,
@@ -104,21 +120,29 @@ class CaseViewModel(
             resoluciones = resoluciones,
             relacionados = relacionados,
             captura = captura,
-            nextHearing = Audiencias.next(captura.map { CapturaEntry(it.section, it.group, it.label, it.value) }, today),
-            today = today,
         )
     }
+
+    /** What the user added to the case. */
+    private val own = combine(cases.observeNote(neun), cases.observeOwnDates(neun), cases.observeArchived(neun), ::Triple)
 
     val state: StateFlow<CaseUiState> =
         combine(
             stored,
-            cases.observeNote(neun),
+            own,
             cases.observeSavedNeuns(),
             visit,
             downloads?.observe(neun) ?: flowOf(DownloadState.Idle),
-        ) { stored, note, saved, visit, download ->
+        ) { stored, (note, dates, archived), saved, visit, download ->
+            val now = now()
+            val today = now.toLocalDate()
+            val hearings = stored.captura.map { CapturaEntry(it.section, it.group, it.label, it.value) }
             stored.copy(
                 note = note,
+                dates = DateSources(hearings, dates).upcoming(today),
+                pastDates = dates.filter { it.fecha < today }.reversed(),
+                now = now,
+                archived = archived,
                 savedNeuns = saved,
                 newOrdenes = visit.newOrdenes,
                 refreshing = visit.refreshing,
@@ -184,6 +208,36 @@ class CaseViewModel(
     /** Both blank removes the label and note. */
     fun saveNote(label: String, note: String) {
         viewModelScope.launch { cases.setNote(neun, label, note) }
+    }
+
+    /** Adds a date, or changes [id]. */
+    fun saveDate(draft: DateDraft, id: Long = 0) {
+        viewModelScope.launch { cases.saveDate(neun, draft, id) }
+    }
+
+    fun deleteDate(date: OwnDateEntity) {
+        viewModelScope.launch {
+            cases.deleteDate(date.id)
+            visit.update { it.copy(message = CaseMessage.DateDeleted(date)) }
+        }
+    }
+
+    fun setArchived(archived: Boolean) {
+        viewModelScope.launch {
+            cases.setArchived(neun, archived)
+            if (archived) visit.update { it.copy(message = CaseMessage.Archived) }
+        }
+    }
+
+    /** "Deshacer" on [message]. */
+    fun onUndo(message: CaseMessage) {
+        viewModelScope.launch {
+            when (message) {
+                CaseMessage.Archived -> cases.setArchived(neun, false)
+                is CaseMessage.DateDeleted -> cases.restoreDate(message.date)
+                else -> Unit
+            }
+        }
     }
 
     fun delete() {

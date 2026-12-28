@@ -15,6 +15,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import mx.sisetracker.core.CaseUrl
 import mx.sisetracker.core.SintesisPageParser
+import mx.sisetracker.data.backup.CaseBackup
 import mx.sisetracker.data.capture.CaptureStore
 import mx.sisetracker.data.cases.CaseRepository
 import mx.sisetracker.data.catalog.CatalogRepository
@@ -296,6 +297,7 @@ class CaseScreensTest {
             mx.sisetracker.data.crawl.CatalogCrawlScheduler { androidx.work.WorkManager.getInstance(context) },
             mx.sisetracker.data.capture.DownloadsSaver(context),
             mx.sisetracker.data.transfer.CaseListTransfer(context, repository, java.io.File(context.cacheDir, "shared-test")),
+            CaseBackup(context, db, java.io.File(context.cacheDir, "shared-test"), iterations = 1_000),
         )
         compose.setContent { SiseTrackerTheme { SettingsScreen(viewModel = viewModel) } }
 

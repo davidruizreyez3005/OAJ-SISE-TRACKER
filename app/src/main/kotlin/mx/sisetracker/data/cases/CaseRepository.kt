@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import mx.sisetracker.core.Acuerdo
@@ -20,13 +21,18 @@ import mx.sisetracker.core.Resumen
 import mx.sisetracker.core.SintesisPageParser
 import mx.sisetracker.core.SiseParseException
 import mx.sisetracker.core.VerAcuerdoUrl
+import mx.sisetracker.data.dates.DateDraft
+import mx.sisetracker.data.dates.DateSources
 import mx.sisetracker.data.db.AcuerdoEntity
 import mx.sisetracker.data.db.AcuerdoSearchResult
+import mx.sisetracker.data.db.ArchivedCaseEntity
 import mx.sisetracker.data.db.AsuntoRelacionadoEntity
 import mx.sisetracker.data.db.CapturaEntryEntity
 import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.CaseNoteEntity
 import mx.sisetracker.data.db.CaseSummary
+import mx.sisetracker.data.db.HearingEntry
+import mx.sisetracker.data.db.OwnDateEntity
 import mx.sisetracker.data.db.PendingCaseEntity
 import mx.sisetracker.data.db.ResolucionEntity
 import mx.sisetracker.data.db.SavedOrgano
@@ -97,14 +103,46 @@ class CaseRepository(
 
     fun observeCaptura(neun: String): Flow<List<CapturaEntryEntity>> = dao.observeCaptura(neun)
 
-    /** Each saved case's hearing entries, by NEUN, in page order: for `Audiencias`. */
-    fun observeHearings(): Flow<Map<String, List<CapturaEntry>>> =
-        dao.observeHearingEntries().map { rows ->
-            rows.groupBy({ it.neun }, { CapturaEntry(it.section, it.group, it.label, it.value) })
-        }
+    /** Every active case's dates, by NEUN: the portal's hearings and the user's own. */
+    fun observeDates(): Flow<Map<String, DateSources>> =
+        combine(dao.observeHearingEntries(), dao.observeActiveDates(), ::dateSources)
 
-    suspend fun getHearings(): Map<String, List<CapturaEntry>> =
-        dao.getHearingEntries().groupBy({ it.neun }, { CapturaEntry(it.section, it.group, it.label, it.value) })
+    suspend fun getDates(): Map<String, DateSources> = dateSources(dao.getHearingEntries(), dao.getActiveDates())
+
+    private fun dateSources(hearings: List<HearingEntry>, own: List<OwnDateEntity>): Map<String, DateSources> {
+        val entries = hearings.groupBy({ it.neun }, { CapturaEntry(it.section, it.group, it.label, it.value) })
+        val dates = own.groupBy { it.neun }
+        return (entries.keys + dates.keys).associateWith { DateSources(entries[it].orEmpty(), dates[it].orEmpty()) }
+    }
+
+    /** The dates the user added to one case, archived or not. */
+    fun observeOwnDates(neun: String): Flow<List<OwnDateEntity>> = dao.observeDates(neun)
+
+    /** Adds a date to a case, or changes the one with [id]. */
+    suspend fun saveDate(neun: String, draft: DateDraft, id: Long = 0) = dao.upsertDate(
+        OwnDateEntity(
+            id = id,
+            neun = neun,
+            type = draft.type,
+            fecha = draft.fecha,
+            hora = draft.hora,
+            description = draft.description.trim(),
+            remindDaysBefore = draft.remindDaysBefore,
+            updatedAt = now(),
+        ),
+    )
+
+    suspend fun deleteDate(id: Long) = dao.deleteDate(id)
+
+    /** "Deshacer": puts a deleted date back as it was. */
+    suspend fun restoreDate(date: OwnDateEntity) = dao.upsertDate(date)
+
+    fun observeArchived(neun: String): Flow<Boolean> = dao.observeArchivedAt(neun).map { it != null }
+
+    /** Archived cases stay saved and searchable; the check, the agenda and the reminders skip them. */
+    suspend fun setArchived(neun: String, archived: Boolean) {
+        if (archived) dao.archive(ArchivedCaseEntity(neun, now())) else dao.unarchive(neun)
+    }
 
     fun observeNote(neun: String): Flow<CaseNoteEntity?> = dao.observeNote(neun)
 
@@ -169,6 +207,9 @@ class CaseRepository(
 
     suspend fun getCases(): List<CaseEntity> = dao.getCases()
 
+    /** Every saved case but the archived ones, oldest first. */
+    suspend fun getActiveCases(): List<CaseEntity> = dao.getActiveCases()
+
     /** Full-text search over every saved résumé and síntesis, newest first. Empty for an empty query. */
     suspend fun searchAcuerdos(input: String, limit: Int = SEARCH_LIMIT): List<AcuerdoSearchResult> {
         val match = FtsQuery.from(input) ?: return emptyList()
@@ -185,6 +226,8 @@ class CaseRepository(
         db.withTransaction {
             val existing = dao.getCase(page.neun)
             if (existing == null) insertNew(url, page) else merge(existing, url, page)
+            // Saving a case again means following it again.
+            dao.unarchive(page.neun)
             // An imported link for the same case has nothing left to load.
             dao.deletePending(url.toUrl())
         }

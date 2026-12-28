@@ -19,6 +19,7 @@ import java.io.File
 import java.time.LocalDate
 import kotlinx.coroutines.runBlocking
 import mx.sisetracker.core.CaseUrl
+import mx.sisetracker.data.backup.CaseBackup
 import mx.sisetracker.data.capture.CaptureStore
 import mx.sisetracker.data.capture.DownloadsSaver
 import mx.sisetracker.data.cases.CaseRepository
@@ -125,7 +126,7 @@ class LargeTextTest {
 
     @Test
     fun case() {
-        val viewModel = CaseViewModel(neun, repository, today = { today })
+        val viewModel = CaseViewModel(neun, repository, now = { today.atTime(8, 0) })
         show { CaseScreen(onBack = {}, onOpenAcuerdo = {}, onSearchRelated = {}, onOpenCase = {}, viewModel = viewModel) }
 
         waitForText("No. 28")
@@ -165,6 +166,7 @@ class LargeTextTest {
             CatalogCrawlScheduler { WorkManager.getInstance(context) },
             DownloadsSaver(context),
             CaseListTransfer(context, repository, File(context.cacheDir, "shared-large")),
+            CaseBackup(context, db, File(context.cacheDir, "shared-large"), iterations = 1_000),
         )
         show { SettingsScreen(viewModel = viewModel) }
 
@@ -176,7 +178,7 @@ class LargeTextTest {
 
     @Test
     fun agenda() {
-        val viewModel = AgendaViewModel(repository, settings, today = { today })
+        val viewModel = AgendaViewModel(repository, settings, now = { today.atTime(8, 0) })
         show { AgendaScreen(onOpenCase = {}, viewModel = viewModel) }
 
         waitForText("A las 11:03")

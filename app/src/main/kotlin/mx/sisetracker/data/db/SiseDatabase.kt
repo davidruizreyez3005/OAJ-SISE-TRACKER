@@ -8,6 +8,7 @@ import androidx.room.TypeConverters
 import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import java.time.LocalDate
+import java.time.LocalTime
 
 @Database(
     entities = [
@@ -19,10 +20,13 @@ import java.time.LocalDate
         CapturaEntryEntity::class,
         CaseNoteEntity::class,
         PendingCaseEntity::class,
+        OwnDateEntity::class,
+        ArchivedCaseEntity::class,
     ],
-    version = 3,
-    // Version 3 only adds tables (notes, imported links), which Room migrates by itself.
-    autoMigrations = [AutoMigration(from = 2, to = 3)],
+    version = 4,
+    // These only add tables, which Room migrates by itself: notes and imported
+    // links in version 3, the user's dates and archived cases in version 4.
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @TypeConverters(DateConverters::class)
 abstract class SiseDatabase : RoomDatabase() {
@@ -78,11 +82,17 @@ object Migration1To2 : Migration(1, 2) {
     )
 }
 
-/** Dates are stored as epoch days, so they sort and compare in SQL. */
+/** Dates are stored as epoch days, so they sort and compare in SQL; times as minutes of the day. */
 class DateConverters {
     @TypeConverter
     fun toEpochDay(date: LocalDate?): Long? = date?.toEpochDay()
 
     @TypeConverter
     fun fromEpochDay(epochDay: Long?): LocalDate? = epochDay?.let(LocalDate::ofEpochDay)
+
+    @TypeConverter
+    fun toMinuteOfDay(time: LocalTime?): Int? = time?.let { it.hour * 60 + it.minute }
+
+    @TypeConverter
+    fun fromMinuteOfDay(minute: Int?): LocalTime? = minute?.let { LocalTime.of(it / 60, it % 60) }
 }
