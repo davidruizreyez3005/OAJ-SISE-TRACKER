@@ -8,9 +8,8 @@ import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.createComposeRule
-import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
@@ -94,6 +93,22 @@ class SearchScreenTest {
         compose.onNode(expediente).assertTextContains("1183/2025")
     }
 
+    @Test
+    fun `not found is answered in a sheet that leaves the form as it was`() {
+        client.onGet = { Fixtures.load("vercaptura_not-found_99999-2025.html") }
+        searchFor1183()
+        val notFound = "No se encontró el expediente. Revisa el órgano, el tipo de asunto y el número."
+        compose.waitUntil(TIMEOUT) { compose.onAllNodes(hasText(notFound)).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithText("Revisar los datos").performClick()
+
+        compose.waitUntil(TIMEOUT) { compose.onAllNodes(hasText(notFound)).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText("Amparo Indirecto").assertExists()
+        compose.onNode(hasSetTextAction() and hasText("Número de expediente")).assertTextContains("1183/2025")
+        compose.onRoot().saveScreenshot("search_filled_light")
+        assertEquals(1, client.requests.size)
+    }
+
     /** Picks the recent órgano 767, Amparo Indirecto and 1183/2025, then taps Buscar. */
     private fun searchFor1183() {
         runBlocking {
@@ -108,7 +123,8 @@ class SearchScreenTest {
         compose.waitUntil(TIMEOUT) { compose.onAllNodes(hasText("Amparo Indirecto")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Amparo Indirecto").performClick()
         compose.onNode(hasSetTextAction() and hasText("Número de expediente")).performTextInput("1183/2025")
-        compose.onNodeWithText("Buscar").performScrollTo().performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Buscar").performClick()
     }
 
     @Test
@@ -120,7 +136,7 @@ class SearchScreenTest {
         // One request in all: the case page itself.
         assertEquals(1, client.requests.size)
         assertTrue("vercaptura.aspx" in client.requests.single())
-        compose.onRoot().saveScreenshot("search_found_light")
+        compose.onNode(isDialog()).saveScreenshot("search_found_light")
     }
 
     @Test
@@ -136,7 +152,7 @@ class SearchScreenTest {
         assertEquals(CaseUrl("1", "767", "1183/2025", "0"), CaseUrl.parse(copied))
         // Copying is local: still just the one request, the case page.
         assertEquals(1, client.requests.size)
-        compose.onRoot().saveScreenshot("search_found_copy_light")
+        compose.onNode(isDialog()).saveScreenshot("search_found_copy_light")
     }
 
     @Test
@@ -157,7 +173,7 @@ class SearchScreenTest {
         compose.waitUntil(TIMEOUT) { compose.onAllNodes(hasText(where, substring = true)).fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithText("formato inesperado", substring = true).performScrollTo().assertExists()
-        compose.onRoot().saveScreenshot("search_unexpected_page_light")
+        compose.onNode(isDialog()).saveScreenshot("search_unexpected_page_light")
     }
 
     @Test
@@ -178,7 +194,7 @@ class SearchScreenTest {
         compose.onNodeWithText("Penal").performScrollTo().performClick()
         compose.onNodeWithText("10 órganos coinciden").assertExists()
         compose.onNode(hasSetTextAction() and hasText("Nombre o número de organismo")).performTextInput("segundo colegiado penal")
-        compose.onAllNodes(isRoot()).onLast().saveScreenshot("search_organos_light")
+        compose.onNode(isDialog()).saveScreenshot("search_organos_light")
 
         compose.onNodeWithText("Segundo Tribunal Colegiado en Materia Penal del Primer Circuito").performClick()
         compose.waitUntil(TIMEOUT) { compose.onAllNodes(hasText("Elige el órgano")).fetchSemanticsNodes().isEmpty() }
@@ -196,7 +212,7 @@ class SearchScreenTest {
         compose.waitUntil(TIMEOUT) { compose.onAllNodes(hasText("Elige el órgano")).fetchSemanticsNodes().isNotEmpty() }
         // Grouped under each circuit's header.
         compose.onNodeWithText("Primer Circuito · Ciudad de México").assertExists()
-        compose.onAllNodes(isRoot()).onLast().saveScreenshot("search_picker_all_light")
+        compose.onNode(isDialog()).saveScreenshot("search_picker_all_light")
         compose.onNode(hasSetTextAction() and hasText("Nombre o número de organismo")).performTextInput("767")
         compose.onNodeWithText("Juzgado Sexto de Distrito en Materia Penal en la Ciudad de México").performClick()
 

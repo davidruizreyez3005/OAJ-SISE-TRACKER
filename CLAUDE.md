@@ -157,36 +157,69 @@ own documents. Error keeps the OAJ stylesheet's red `#B31217`.
   brand colors.
 - Light and dark schemes, both checked for WCAG AA (4.5:1 for body text) by
   `ThemeContrastTest`.
-- Top app bar in deep guinda (`#691C32` light, `#4A1424` dark) with white
-  content and a 3 dp gold rule under it (`LocalBrandColors`), edge-to-edge
-  with light status bar icons in both themes.
-- Display, headline and `titleLarge` text use the system serif; body and
-  labels stay sans-serif.
-- "Nuevo" badges on unseen acuerdos use `tertiary` (gold, dark text).
+- **Calm chrome** (overhaul of 0.4.0, December 2026): bars and page share one
+  ivory, status bar icons are dark in the light theme, and guinda and gold
+  are accents. The one large guinda surface is `FeatureCard` (gradient from
+  `#691C32` to `#4E1426`, `#5A1A2C` to `#3D121F` in dark), only for what
+  matters most on a screen: a hearing within a week, or the case just found.
+  Text on it is white, `#F1DDE2` or the light gold `#E3C487`
+  (`LocalBrandColors`, `BrandColors`).
+- Titles, expediente numbers and síntesis use **Literata** (bundled, SIL OFL,
+  `assets/licenses/Literata-OFL.txt`; three static weights subset to Latin,
+  60 KB each). Body and labels stay the system sans-serif. Síntesis read in
+  `ReadingStyle` (17/28 sp), scaled by the user's text size.
+- "Nuevo" badges on unseen acuerdos use `tertiary` (gold, dark text), and
+  their rows and cards are tinted (`newTint`: `#FBF3E2` / `#2E2619`).
 - The launcher icon is a gold document on guinda.
-- Header bands (`BrandHeader`) continue the bar on "Mis expedientes", the
-  case screen and the search result: a gradient from the bar's guinda to a
-  deeper one (`#4E1426` light, `#33101B` dark), then the gold rule (the bar
-  hides its own). Text on them is white, a soft white `#F1DDE2` for
-  secondary text, or the light gold `#E3C487` for overlines;
-  `ThemeContrastTest` checks those pairs too.
-- Cards (`SiseCard`) are the brightest surface with a hairline
-  `outlineVariant` border, 16 dp corners; form steps and settings groups
-  use `SectionCard`-style cards at 24 dp with an icon badge and a gold
-  "Paso n" or section title. Shapes are `SiseShapes`.
+- Cards (`SiseCard`) are the brightest surface (`card`: `#FFFFFF` /
+  `#211A1C`) with a hairline `outlineVariant` border and 16 dp corners;
+  grouped cards (search form, settings) use 20 dp. Shapes are `SiseShapes`.
+- Shared parts, in `ui/components`: `ScreenTitle` (a main screen's title,
+  which scrolls away), `SiseTopAppBar` (pushed screens), `SectionLabel`,
+  `SearchField` (every search box), `SiseSheet` and `OptionSheet` (every
+  sheet; pickers close by sliding down), `EmptyState`, `DateColumn`,
+  `CollapsingHeader`. Use these before writing a new one.
 - Icons are Material icons copied as vector drawables into `res/drawable`
   (gavel for juzgados, court building for tribunales…), not the
-  `material-icons-extended` library, which adds megabytes while R8 is off.
-- Motion is quick and eased (`SiseMotion`, 300 ms): screens slide in with
-  a fade, list items animate in place, the case tabs swipe
-  (`HorizontalPager`), sections expand and the search result fades in.
+  `material-icons-extended` library.
+- Motion is quick and eased (`SiseMotion`, 280 ms): tabs fade, pushed
+  screens move an eighth of the width with a fade, list items animate in
+  place, the case tabs swipe, sections expand, the case header scrolls
+  away.
+- The theme follows the phone, or is fixed in Ajustes → "Apariencia"
+  (`ThemeMode`; `MainActivity` matches the system bars).
 - The empty "Mis expedientes" draws its illustration in Compose
   (`CasesIllustration`) with theme colors, so it follows the dark theme.
 - The user's labels are `secondaryContainer` chips with the "label" icon;
-  a hearing within a week is written in `secondary` (dark gold), bold. The
-  lock screen is the header band's guinda gradient, full screen.
+  a hearing within a week is written in `secondary` (dark gold), bold.
+- `ThemeContrastTest` checks text on the page, cards, new tints and the
+  feature card, in both themes.
 - Every main screen is checked at 200% font size (`LargeTextTest`
   screenshots): text wraps instead of being cut.
+
+### Navigation
+
+- `SiseNavHost` has a bottom bar with four tabs: **Expedientes** (badge with
+  the unseen acuerdos), **Audiencias**, **Buscar** and **Ajustes**. Each keeps
+  its state, back from any goes to Expedientes, and the bar slides away on
+  pushed screens (case, acuerdo, acuerdo search, portal, and the search
+  pre-filled from a related case, `SearchRoute`; the tab is
+  `SearchTabRoute`, the same screen).
+- **Expedientes**: the next hearing within a week, one search box for the
+  saved cases (with a row to look for the same words in the acuerdos' text),
+  then the cases with news, the imported links and the rest. Removing an
+  imported link can be undone.
+- **Audiencias** (`AgendaScreen`): every coming hearing of every saved case,
+  by month, from the saved Captura. No requests.
+- **Case**: the header has the órgano, the next hearing, the label, the note
+  and the actions; NEUN and OCC are on "Datos". Acuerdos are rows under
+  month headers. Their preview (`SintesisFormat.preview`) leaves out a first
+  line that is only place and date, and shows a short title line in bold;
+  the acuerdo itself always shows the text whole.
+- **Acuerdo**: "Anterior" and "Siguiente" move through the case's acuerdos
+  (by orden), and a síntesis is asked for only once its acuerdo is on
+  screen: never prefetch the neighbours (hard rule 3). "Tamaño del texto" is
+  kept for all of them.
 
 | Token | Light | Dark |
 |---|---|---|
@@ -200,11 +233,12 @@ own documents. Error keeps the OAJ stylesheet's red `#B31217`.
 | onSecondaryContainer | `#2A1E05` | `#F7E2B5` |
 | tertiary (gold) | `#BC955C` | `#D9B77E` |
 | onTertiary | `#2A1E05` | `#3A2A08` |
-| background / surface | `#FBF8F4` | `#1B1416` |
+| background / surface | `#F8F4EE` | `#171113` |
 | onBackground / onSurface | `#2B2626` | `#EDE0E2` |
 | surfaceVariant | `#EFE6E2` | `#3B2F32` |
 | onSurfaceVariant | `#534448` | `#D8C2C7` |
 | outline | `#85737A` | `#A08C91` |
+| outlineVariant | `#E3D7CF` | `#43373A` |
 | error (OAJ red) | `#B31217` | `#F2B8B5` |
 
 ## Architecture
@@ -535,9 +569,11 @@ as windows-1252, because
 
 ### Search flow in the app
 
-1. **Native search screen**, in this order:
-   - Circuito dropdown (from A), each item as ordinal over state
-     ("Primer Circuito" / "Ciudad de México"); the field shows the label.
+1. **Native search screen**: the choices are rows of one card, each opening
+   a sheet, then the expediente number; "Buscar" stays above the keyboard.
+   In this order:
+   - Circuito (from A), a sheet with a search box, each item as ordinal over
+     state ("Primer Circuito" / "Ciudad de México"); the row shows the label.
      It starts with "Todos los circuitos" (no circuit): the órgano picker
      then lists every circuit's órganos, and picking one chooses its
      circuit (with no request: its bundled or cached list shows). A
@@ -601,7 +637,8 @@ as windows-1252, because
    - For those tipos, the not-found message also offers "Abrir en el portal",
      in case the guess is wrong. Don't retry automatically with other
      values.
-3. **Result:**
+3. **Result**, in a sheet over the form, which stays as it was when the
+   sheet is closed:
    - If `#lblNEUN` has a value, show a preview (órgano, tipo, number of
      acuerdos, latest acuerdo date) with "Guardar".
    - Otherwise show "No se encontró el expediente. Revisa el órgano, el tipo
@@ -637,7 +674,7 @@ as windows-1252, because
   case in any browser with no captcha (a public GET), and pasting or
   sharing it back into the app finds the same case. Copying makes no
   request. Android 13+ confirms every copy itself, so the app shows
-  "Enlace copiado" only on Android 12L and lower (`rememberCopyPortalLink`).
+  "Enlace copiado" (a toast, visible above sheets) only on Android 12L and lower (`rememberCopyPortalLink`).
 
 ### Case page (ASP.NET WebForms, UTF-8): public GET, no cookies needed
 

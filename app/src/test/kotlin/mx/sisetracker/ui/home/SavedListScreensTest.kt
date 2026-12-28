@@ -2,6 +2,7 @@ package mx.sisetracker.ui.home
 
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.isRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -53,6 +54,8 @@ import mx.sisetracker.testing.inMemoryDatabase
 import mx.sisetracker.testing.parseCase
 import mx.sisetracker.testing.saveScreenshot
 import mx.sisetracker.ui.ImportUiState
+import mx.sisetracker.ui.agenda.AgendaScreen
+import mx.sisetracker.ui.agenda.AgendaViewModel
 import mx.sisetracker.ui.capture.ImportDialog
 import mx.sisetracker.ui.cases.CaseScreen
 import mx.sisetracker.ui.cases.CaseViewModel
@@ -120,17 +123,17 @@ class SavedListScreensTest {
         compose.onNodeWithText("293/2026").assertExists()
         compose.onNodeWithText("Segundo Tribunal Colegiado en Materia Penal del Primer Circuito").assertExists()
         compose.onNodeWithText("Amparo en revisión").assertExists()
-        compose.onNodeWithText("Sin cargar").assertExists()
+        compose.onNodeWithText("Toca para cargar").assertExists()
         waitForText("Audiencia incidental: viernes 05/12 a las 11:03")
         // On the card, and as a filter chip.
         compose.onAllNodesWithText("Cliente A", useUnmergedTree = true).assertCountEquals(2)
         compose.onRoot().saveScreenshot("home_pending_labels_light")
 
         // The note is searchable too; the label chip filters.
-        compose.onNodeWithText("Filtrar mis expedientes").performTextInput("llamar")
+        compose.onNodeWithText("Buscar en mis expedientes").performTextInput("llamar")
         waitForText("1183/2025")
         compose.onNodeWithText("293/2026").assertDoesNotExist()
-        compose.onNodeWithText("Filtrar mis expedientes").performTextClearance()
+        compose.onNodeWithText("Buscar en mis expedientes").performTextClearance()
         assertEquals(0, client.requests.size)
     }
 
@@ -152,6 +155,68 @@ class SavedListScreensTest {
         }
         assertEquals(neun, opened)
         assertEquals(listOf("GET ${url.toUrl()}"), client.requests)
+    }
+
+    @Test
+    fun `an imported link taken off the list can be put back`() {
+        runBlocking { repository.importLinks(listOf(imported)) }
+        val viewModel = HomeViewModel(repository, settings, today = { today })
+        compose.setContent { SiseTrackerTheme { HomeScreen(onSearchClick = {}, onOpenCase = {}, viewModel = viewModel) } }
+
+        waitForText("293/2026")
+        compose.onNodeWithContentDescription("Quitar 293/2026").performClick()
+        waitForText("Se quitó 293/2026 de la lista.")
+        waitForText("Aún no guardas expedientes")
+        compose.onNodeWithText("Deshacer").performClick()
+
+        waitForText("Por cargar (1)")
+        assertEquals(0, client.requests.size)
+    }
+
+    @Test
+    fun `the words typed can be searched in the acuerdos' text`() {
+        runBlocking { repository.save(url, page) }
+        var searched: String? = null
+        val viewModel = HomeViewModel(repository, settings, today = { today })
+        compose.setContent {
+            SiseTrackerTheme { HomeScreen(onSearchClick = {}, onOpenCase = {}, onSearchAcuerdos = { searched = it }, viewModel = viewModel) }
+        }
+
+        waitForText("1183/2025")
+        compose.onNodeWithText("Buscar en mis expedientes").performTextInput("sin materia")
+        waitForText("Buscar «sin materia» en el texto de los acuerdos")
+        compose.onRoot().saveScreenshot("home_search_text_light")
+        compose.onNodeWithText("Buscar «sin materia» en el texto de los acuerdos").performClick()
+        assertEquals("sin materia", searched)
+    }
+
+    @Test
+    fun `the hearings tab lists every coming hearing and opens its case`() {
+        runBlocking {
+            repository.save(url, page)
+            repository.setNote(neun, "Cliente A", "")
+        }
+        var opened: String? = null
+        // Before both of its hearings.
+        val viewModel = AgendaViewModel(repository, settings, today = { today })
+        compose.setContent { SiseTrackerTheme { AgendaScreen(onOpenCase = { opened = it }, viewModel = viewModel) } }
+
+        waitForText("Diciembre 2025")
+        compose.onNodeWithText("A las 11:03").assertExists()
+        compose.onNodeWithText("1183/2025 · Cliente A").assertExists()
+        compose.onRoot().saveScreenshot("agenda_light")
+        compose.onNodeWithText("A las 11:03").performClick()
+        assertEquals(neun, opened)
+        assertEquals(0, client.requests.size)
+    }
+
+    @Test
+    fun `the hearings tab says when there are none`() {
+        val viewModel = AgendaViewModel(repository, settings, today = { today })
+        compose.setContent { SiseTrackerTheme(darkTheme = true) { AgendaScreen(onOpenCase = {}, viewModel = viewModel) } }
+
+        waitForText("Sin audiencias próximas")
+        compose.onRoot().saveScreenshot("agenda_empty_dark")
     }
 
     @Test
@@ -211,12 +276,11 @@ class SavedListScreensTest {
         compose.onNodeWithText("Llamar antes de la audiencia.").assertExists()
         compose.onRoot().saveScreenshot("case_header_note_light")
 
-        compose.onNodeWithContentDescription("Más opciones").performClick()
         compose.onNodeWithText("Etiqueta y nota").performClick()
         waitForText("Solo se guardan en este teléfono y no se exportan.")
         compose.onNodeWithText("Etiqueta").performTextClearance()
         compose.onNodeWithText("Etiqueta").performTextInput("Cliente B")
-        compose.onAllNodes(isRoot()).onLast().saveScreenshot("case_note_sheet_light")
+        compose.onNode(isDialog()).saveScreenshot("case_note_sheet_light")
         compose.onNodeWithText("Guardar").performClick()
 
         waitForText("Cliente B")
@@ -242,7 +306,7 @@ class SavedListScreensTest {
             DownloadsSaver(context),
             CaseListTransfer(context, repository, File(context.cacheDir, "shared-test")),
         )
-        compose.setContent { SiseTrackerTheme { SettingsScreen(onBack = {}, viewModel = viewModel) } }
+        compose.setContent { SiseTrackerTheme { SettingsScreen(viewModel = viewModel) } }
 
         waitForText("Última revisión:", substring = true)
         compose.onNodeWithText("3 de 3 expedientes revisados · 1 con acuerdos nuevos · 1 importado cargado").assertExists()
@@ -257,7 +321,7 @@ class SavedListScreensTest {
         compose.onNodeWithText("Guardar en Descargas").performScrollTo().performClick()
         waitForText("Aún no hay expedientes guardados.")
 
-        compose.onNodeWithText("SISE Tracker ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").performScrollTo()
+        compose.onNodeWithText("SISE Tracker 2, versión ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})").performScrollTo()
         compose.onRoot().saveScreenshot("settings_about_light")
         assertEquals(0, client.requests.size)
     }
@@ -287,11 +351,10 @@ class SavedListScreensTest {
         }
         waitForText("No. 28")
 
-        compose.onNodeWithContentDescription("Más opciones").performClick()
-        compose.onNodeWithText("Descargar expediente completo").performClick()
+        compose.onNodeWithText("Descargar").performClick()
         waitForText("Los archivos quedan en Descargas", substring = true)
         assertEquals(0, started)
-        compose.onNodeWithText("Descargar").performClick()
+        compose.onAllNodesWithText("Descargar").onLast().performClick()
 
         waitForText("Descargando el expediente: 5 de 21 consultas.")
         compose.onRoot().saveScreenshot("case_download_running_light")
@@ -322,7 +385,7 @@ class SavedListScreensTest {
             DownloadsSaver(context),
             CaseListTransfer(context, repository, File(context.cacheDir, "shared-test")),
         )
-        compose.setContent { SiseTrackerTheme { SettingsScreen(onBack = {}, viewModel = viewModel) } }
+        compose.setContent { SiseTrackerTheme { SettingsScreen(viewModel = viewModel) } }
 
         waitForText("Hora: 8:00")
         compose.onNodeWithText("No se actualizaron: 1183/2025, 293/2026").assertExists()
@@ -348,7 +411,7 @@ class SavedListScreensTest {
         var asked = 0
         compose.setContent { SiseTrackerTheme { LockScreen(onUnlock = { asked++ }) } }
 
-        waitForText("SISE Tracker está bloqueado")
+        waitForText("SISE Tracker 2 está bloqueado")
         compose.waitUntil(5_000) { asked == 1 }
         compose.onRoot().saveScreenshot("lock_light")
         compose.onNodeWithText("Desbloquear").performClick()

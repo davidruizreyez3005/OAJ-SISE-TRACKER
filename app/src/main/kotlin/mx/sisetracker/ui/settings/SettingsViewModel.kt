@@ -26,6 +26,7 @@ import mx.sisetracker.data.crawl.CatalogCrawlScheduler
 import mx.sisetracker.data.settings.CheckReport
 import mx.sisetracker.data.settings.CrawlStatus
 import mx.sisetracker.data.settings.SettingsStore
+import mx.sisetracker.data.settings.ThemeMode
 import mx.sisetracker.data.transfer.CaseListTransfer
 
 data class SettingsUiState(
@@ -38,6 +39,7 @@ data class SettingsUiState(
     val lastCheck: CheckReport? = null,
     val hearingReminders: Boolean = true,
     val appLock: Boolean = false,
+    val theme: ThemeMode = ThemeMode.SYSTEM,
     val catalogsCleared: Boolean = false,
     val captureEnabled: Boolean = false,
     val captureCount: Int = 0,
@@ -102,10 +104,10 @@ class SettingsViewModel(
                 catalogsCleared,
                 ::CheckPrefs,
             ),
-            combine(settings.hearingReminders, settings.appLock, ::Pair),
+            combine(settings.hearingReminders, settings.appLock, settings.themeMode, ::Triple),
             combine(settings.captureEnabled, captureCount, ::Pair),
             combine(settings.crawlEnabled, settings.crawlStatus, ::Pair),
-        ) { check, (reminders, lock), (capture, count), (crawl, crawlStatus) ->
+        ) { check, (reminders, lock, theme), (capture, count), (crawl, crawlStatus) ->
             SettingsUiState(
                 loaded = true,
                 dailyCheck = check.enabled,
@@ -114,6 +116,7 @@ class SettingsViewModel(
                 lastCheck = check.report,
                 hearingReminders = reminders,
                 appLock = lock,
+                theme = theme,
                 catalogsCleared = check.cleared,
                 captureEnabled = capture,
                 captureCount = count,
@@ -126,6 +129,10 @@ class SettingsViewModel(
         refreshCaptureCount()
         // The crawl reports each new circuit: keep the page count roughly current.
         viewModelScope.launch { settings.crawlStatus.collect { captureCount.value = captures.count() } }
+    }
+
+    fun onThemeChange(mode: ThemeMode) {
+        viewModelScope.launch { settings.setThemeMode(mode) }
     }
 
     /** Starts or stops the opt-in catalog crawl (the screen confirms before starting). */

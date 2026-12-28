@@ -43,7 +43,7 @@ fun CaptureSheet(
     onDismiss: () -> Unit,
 ) {
     val url = state.url
-    ModalBottomSheet(onDismissRequest = onDismiss) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = MaterialTheme.colorScheme.surface) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()

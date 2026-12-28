@@ -7,6 +7,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -19,7 +20,6 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,7 +27,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -40,7 +40,9 @@ import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -50,35 +52,74 @@ import mx.sisetracker.ui.theme.LocalBrandColors
 
 /** The app's motion: quick and eased, the same on every screen. */
 object SiseMotion {
-    const val DURATION_MILLIS = 300
+    const val DURATION_MILLIS = 280
 
     fun <T> spec(): FiniteAnimationSpec<T> = tween(DURATION_MILLIS, easing = FastOutSlowInEasing)
 }
 
-/** The thin gold rule under the guinda chrome. */
-@Composable
-fun GoldRule(modifier: Modifier = Modifier) {
-    HorizontalDivider(modifier, thickness = 3.dp, color = LocalBrandColors.current.goldRule)
-}
-
 /**
- * A guinda band that continues the top app bar (whose own rule is then
- * hidden) down to a deeper guinda, ending in the gold rule. Text on it uses
- * [mx.sisetracker.ui.theme.BrandColors.onTopBar] and its variants.
+ * The guinda card for the one thing to look at first: the next hearing, or a
+ * case just found. Text on it uses
+ * [mx.sisetracker.ui.theme.BrandColors.onFeature] and its variants.
  */
 @Composable
-fun BrandHeader(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun FeatureCard(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, content: @Composable ColumnScope.() -> Unit) {
     val brand = LocalBrandColors.current
-    Column(modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .background(Brush.verticalGradient(listOf(brand.topBar, brand.topBarDeep)))
-                .padding(start = 20.dp, end = 20.dp, top = 8.dp, bottom = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            content = content,
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(Brush.linearGradient(listOf(brand.feature, brand.featureDeep)))
+            .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
+            .padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+        content = content,
+    )
+}
+
+/** A gold label over a group of rows or cards. */
+@Composable
+fun SectionLabel(text: String, modifier: Modifier = Modifier) {
+    Text(
+        text,
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.secondary,
+        modifier = modifier.semantics { heading() },
+    )
+}
+
+/** A screen or tab with nothing to show: an icon, what's missing, and what to do about it. */
+@Composable
+fun EmptyState(
+    icon: Painter,
+    title: String,
+    modifier: Modifier = Modifier,
+    body: String? = null,
+    action: @Composable () -> Unit = {},
+) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .padding(horizontal = 32.dp, vertical = 48.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        IconBadge(icon, size = 64.dp)
+        Text(
+            title,
+            style = MaterialTheme.typography.titleMedium,
+            textAlign = TextAlign.Center,
+            modifier = Modifier.padding(top = 8.dp),
         )
-        GoldRule()
+        if (body != null) {
+            Text(
+                body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                textAlign = TextAlign.Center,
+            )
+        }
+        action()
     }
 }
 
@@ -101,25 +142,22 @@ fun IconBadge(
     }
 }
 
-/** The colors of the app's cards: the brightest surface, with a hairline border. */
+/** The colors of the app's cards: a step above the page in both themes, with a hairline border. */
 @Composable
 fun siseCardColors() = CardDefaults.cardColors(
-    containerColor = MaterialTheme.colorScheme.surfaceContainerLowest,
+    containerColor = LocalBrandColors.current.card,
     contentColor = MaterialTheme.colorScheme.onSurface,
 )
 
 @Composable
-fun siseCardBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f))
+fun siseCardBorder() = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
 
-/**
- * The app's card, optionally clickable, with an optional [accent] stripe on
- * its leading edge (gold for unseen acuerdos).
- */
+/** The app's card, optionally clickable; [container] tints it (new acuerdos). */
 @Composable
 fun SiseCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    accent: Color? = null,
+    container: Color = LocalBrandColors.current.card,
     contentPadding: Dp = 16.dp,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -127,18 +165,18 @@ fun SiseCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .drawBehind { if (accent != null) drawRect(accent, size = Size(4.dp.toPx(), size.height)) }
                 .padding(contentPadding),
             verticalArrangement = Arrangement.spacedBy(6.dp),
             content = content,
         )
     }
+    val colors = CardDefaults.cardColors(containerColor = container, contentColor = MaterialTheme.colorScheme.onSurface)
     if (onClick != null) {
         Card(
             onClick = onClick,
             modifier = modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
-            colors = siseCardColors(),
+            colors = colors,
             border = siseCardBorder(),
             content = inner,
         )
@@ -146,48 +184,10 @@ fun SiseCard(
         Card(
             modifier = modifier.fillMaxWidth(),
             shape = MaterialTheme.shapes.medium,
-            colors = siseCardColors(),
+            colors = colors,
             border = siseCardBorder(),
             content = inner,
         )
-    }
-}
-
-/**
- * One part of a form or screen: an icon badge and a title (with an optional
- * step number above it, in gold), then the content.
- */
-@Composable
-fun SectionCard(
-    title: String,
-    icon: Painter,
-    modifier: Modifier = Modifier,
-    step: String? = null,
-    content: @Composable ColumnScope.() -> Unit,
-) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = MaterialTheme.shapes.large,
-        colors = siseCardColors(),
-        border = siseCardBorder(),
-    ) {
-        Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconBadge(icon, size = 36.dp)
-                Column(modifier = Modifier.padding(start = 12.dp)) {
-                    if (step != null) {
-                        Text(
-                            step,
-                            style = MaterialTheme.typography.labelSmall,
-                            fontWeight = FontWeight.Bold,
-                            color = MaterialTheme.colorScheme.secondary,
-                        )
-                    }
-                    Text(title, style = MaterialTheme.typography.titleMedium)
-                }
-            }
-            content()
-        }
     }
 }
 
@@ -219,19 +219,6 @@ fun InfoChip(
 /** Lines for a name a card shortens: more when the user has enlarged the text. */
 @Composable
 fun cardNameLines(): Int = if (LocalDensity.current.fontScale > 1.3f) 4 else 2
-
-/** An [InfoChip] for a guinda header band. */
-@Composable
-fun HeaderChip(text: String, modifier: Modifier = Modifier, icon: Painter? = null) {
-    val brand = LocalBrandColors.current
-    InfoChip(
-        text = text,
-        modifier = modifier,
-        icon = icon,
-        container = Color.White.copy(alpha = 0.14f),
-        content = brand.onTopBar,
-    )
-}
 
 /** The icon for an órgano's kind: a gavel for juzgados, a court building for tribunales. */
 @DrawableRes
@@ -271,7 +258,7 @@ fun CasesIllustration(modifier: Modifier = Modifier) {
         val width = 42f * unit
         val height = 58f * unit
         drawRoundRect(
-            colors.surfaceContainerLowest,
+            brand.card,
             topLeft = Offset(left, top),
             size = Size(width, height),
             cornerRadius = CornerRadius(4f * unit),
@@ -284,7 +271,7 @@ fun CasesIllustration(modifier: Modifier = Modifier) {
             style = Stroke(width = 0.8f * unit),
         )
         drawRoundRect(
-            brand.topBar,
+            brand.feature,
             topLeft = Offset(left, top),
             size = Size(width, 10f * unit),
             cornerRadius = CornerRadius(4f * unit),
@@ -303,7 +290,7 @@ fun CasesIllustration(modifier: Modifier = Modifier) {
         // The gold seal with a check mark.
         val seal = Offset(74f * unit, 70f * unit)
         drawCircle(colors.tertiary, radius = 13f * unit, center = seal)
-        drawCircle(colors.surfaceContainerLowest, radius = 13f * unit, center = seal, style = Stroke(width = 1.6f * unit))
+        drawCircle(brand.card, radius = 13f * unit, center = seal, style = Stroke(width = 1.6f * unit))
         val check = Path().apply {
             moveTo(seal.x - 5.5f * unit, seal.y + 0.5f * unit)
             lineTo(seal.x - 1.5f * unit, seal.y + 4.5f * unit)

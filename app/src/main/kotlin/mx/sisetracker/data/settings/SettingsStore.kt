@@ -63,6 +63,9 @@ data class CheckReport(
 /** How "Mis expedientes" orders the saved cases. */
 enum class CaseSort { ACTIVITY, HEARING, EXPEDIENTE, ORGANO, ADDED }
 
+/** Light, dark, or whatever the phone uses. */
+enum class ThemeMode { SYSTEM, LIGHT, DARK }
+
 /** Small preferences. Nothing here is case text. */
 class SettingsStore(private val dataStore: DataStore<Preferences>) {
 
@@ -174,6 +177,21 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         dataStore.edit { it[APP_LOCK] = enabled }
     }
 
+    val themeMode: Flow<ThemeMode> = dataStore.data.map { prefs ->
+        prefs[THEME_MODE]?.let { name -> ThemeMode.entries.firstOrNull { it.name == name } } ?: ThemeMode.SYSTEM
+    }
+
+    suspend fun setThemeMode(mode: ThemeMode) {
+        dataStore.edit { it[THEME_MODE] = mode.name }
+    }
+
+    /** The síntesis' text size, as an index into [READING_SCALES]; on top of Android's own font size. */
+    val readingSize: Flow<Int> = dataStore.data.map { (it[READING_SIZE] ?: DEFAULT_READING_SIZE).coerceIn(READING_SCALES.indices) }
+
+    suspend fun setReadingSize(size: Int) {
+        dataStore.edit { it[READING_SIZE] = size.coerceIn(READING_SCALES.indices) }
+    }
+
     suspend fun setDailyCheckEnabled(enabled: Boolean) {
         dataStore.edit { it[DAILY_CHECK] = enabled }
     }
@@ -238,6 +256,11 @@ class SettingsStore(private val dataStore: DataStore<Preferences>) {
         private val REMINDED_HEARINGS = stringSetPreferencesKey("reminded_hearings")
         private val CASE_SORT = stringPreferencesKey("case_sort")
         private val APP_LOCK = booleanPreferencesKey("app_lock")
+        private val THEME_MODE = stringPreferencesKey("theme_mode")
+        private val READING_SIZE = intPreferencesKey("reading_size")
+
+        val READING_SCALES = listOf(0.85f, 1f, 1.15f, 1.3f, 1.5f)
+        const val DEFAULT_READING_SIZE = 1
 
         /** Identifies one hearing date of one case, for [remindedHearings]. */
         fun hearingKey(neun: String, tipo: String, fecha: String): String = "$neun|$tipo|$fecha"

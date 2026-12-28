@@ -1,25 +1,67 @@
 package mx.sisetracker.ui
 
 import android.widget.Toast
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedContentTransitionScope
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.painter.Painter
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.navigation.NavBackStackEntry
+import androidx.navigation.NavDestination
+import androidx.navigation.NavDestination.Companion.hasRoute
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.toRoute
 import kotlinx.serialization.Serializable
 import mx.sisetracker.R
 import mx.sisetracker.core.OrganoTitle
 import mx.sisetracker.ui.acuerdo.AcuerdoScreen
+import mx.sisetracker.ui.agenda.AgendaScreen
 import mx.sisetracker.ui.capture.CaptureSheet
 import mx.sisetracker.ui.capture.ImportDialog
 import mx.sisetracker.ui.cases.CaseScreen
@@ -33,7 +75,14 @@ import mx.sisetracker.ui.settings.SettingsScreen
 @Serializable
 data object HomeRoute
 
-/** The search screen, optionally pre-filled from a related case ("Buscar este expediente"). */
+@Serializable
+data object AgendaRoute
+
+/** The "Buscar" tab. [SearchRoute] is the same screen on top of another one. */
+@Serializable
+data object SearchTabRoute
+
+/** The search screen, pre-filled from a related case ("Buscar este expediente"). */
 @Serializable
 data class SearchRoute(
     val expediente: String? = null,
@@ -50,11 +99,25 @@ data class CaseRoute(val neun: String)
 @Serializable
 data class AcuerdoRoute(val neun: String, val orden: Int)
 
+/** Full-text search over the saved acuerdos, optionally starting with [query]. */
 @Serializable
-data object AcuerdoSearchRoute
+data class AcuerdoSearchRoute(val query: String? = null)
 
 @Serializable
 data object SettingsRoute
+
+/** The bottom bar's screens. */
+private enum class MainTab(val route: Any, @param:StringRes val label: Int) {
+    HOME(HomeRoute, R.string.tab_home),
+    AGENDA(AgendaRoute, R.string.tab_agenda),
+    SEARCH(SearchTabRoute, R.string.tab_search),
+    SETTINGS(SettingsRoute, R.string.settings_title),
+}
+
+private fun NavDestination.tab(): MainTab? = MainTab.entries.firstOrNull { hasRoute(it.route::class) }
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.betweenTabs(): Boolean =
+    initialState.destination.tab() != null && targetState.destination.tab() != null
 
 @Composable
 fun SiseNavHost(
@@ -68,81 +131,129 @@ fun SiseNavHost(
             launchSingleTop = true
         }
     }
+    // Each tab keeps its own state, and back from any of them goes to "Mis expedientes".
+    val openTab: (MainTab) -> Unit = { tab ->
+        navController.navigate(tab.route) {
+            popUpTo<HomeRoute> { saveState = true }
+            launchSingleTop = true
+            restoreState = true
+        }
+    }
+    val openPortal: (String) -> Unit = { circuito -> navController.navigate(PortalRoute(circuito)) }
+    val openCase: (String) -> Unit = { neun -> navController.navigate(CaseRoute(neun)) }
+    val back: () -> Unit = { navController.popBackStack() }
 
-    // Forward screens slide in from the side over a fade; back reverses it.
-    NavHost(
-        navController = navController,
-        startDestination = HomeRoute,
-        enterTransition = {
-            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.Start, SiseMotion.spec()) +
-                fadeIn(SiseMotion.spec())
-        },
-        exitTransition = {
-            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.Start, SiseMotion.spec()) { it / 4 } +
-                fadeOut(SiseMotion.spec())
-        },
-        popEnterTransition = {
-            slideIntoContainer(AnimatedContentTransitionScope.SlideDirection.End, SiseMotion.spec()) { it / 4 } +
-                fadeIn(SiseMotion.spec())
-        },
-        popExitTransition = {
-            slideOutOfContainer(AnimatedContentTransitionScope.SlideDirection.End, SiseMotion.spec()) +
-                fadeOut(SiseMotion.spec())
-        },
+    val currentEntry by navController.currentBackStackEntryAsState()
+    // Before the first frame has an entry, it's about to be the start screen.
+    val currentTab = currentEntry.let { if (it == null) MainTab.HOME else it.destination.tab() }
+    var barHeightPx by remember { mutableIntStateOf(0) }
+    val barHeight = with(LocalDensity.current) { barHeightPx.toDp() }
+
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(MaterialTheme.colorScheme.background),
     ) {
-        composable<HomeRoute> {
-            HomeScreen(
-                onSearchClick = { navController.navigate(SearchRoute()) },
-                onOpenCase = { neun -> navController.navigate(CaseRoute(neun)) },
-                onSearchAcuerdos = { navController.navigate(AcuerdoSearchRoute) },
-                onSettings = { navController.navigate(SettingsRoute) },
-                onCaseLinkFound = appViewModel::onCaseCaptured,
-            )
-        }
-        composable<AcuerdoSearchRoute> {
-            AcuerdoSearchScreen(
-                onBack = { navController.popBackStack() },
-                onOpenAcuerdo = { neun, orden -> navController.navigate(AcuerdoRoute(neun, orden)) },
-                onOpenCase = { neun -> navController.navigate(CaseRoute(neun)) },
-            )
-        }
-        composable<SettingsRoute> {
-            SettingsScreen(onBack = { navController.popBackStack() }, onImportFile = appViewModel::onImportFile)
-        }
-        composable<SearchRoute> {
-            SearchScreen(
-                onBack = { navController.popBackStack() },
-                onOpenPortal = { circuito -> navController.navigate(PortalRoute(circuito)) },
-                onCaseLinkFound = appViewModel::onCaseCaptured,
-                onOpenCase = openSavedCase,
-            )
-        }
-        composable<PortalRoute> { entry ->
-            PortalScreen(
-                circuito = entry.toRoute<PortalRoute>().circuito,
-                onBack = { navController.popBackStack() },
-                onCaseCaptured = appViewModel::onCaseCaptured,
-            )
-        }
-        composable<CaseRoute> { entry ->
-            val neun = entry.toRoute<CaseRoute>().neun
-            CaseScreen(
-                onBack = { navController.popBackStack() },
-                onOpenAcuerdo = { orden -> navController.navigate(AcuerdoRoute(neun, orden)) },
-                onSearchRelated = { related ->
-                    navController.navigate(
-                        SearchRoute(
-                            expediente = related.expediente,
-                            organoName = OrganoTitle.organo(related.organo),
-                            tipoAsuntoName = OrganoTitle.tipoAsunto(related.organo),
-                        ),
+        // Tabs fade; a screen opened from another moves in a little from the side, and back reverses it.
+        NavHost(
+            navController = navController,
+            startDestination = HomeRoute,
+            enterTransition = {
+                if (betweenTabs()) fadeIn(SiseMotion.spec()) else sideIn(AnimatedContentTransitionScope.SlideDirection.Start)
+            },
+            exitTransition = {
+                if (betweenTabs()) fadeOut(SiseMotion.spec()) else sideOut(AnimatedContentTransitionScope.SlideDirection.Start)
+            },
+            popEnterTransition = {
+                if (betweenTabs()) fadeIn(SiseMotion.spec()) else sideIn(AnimatedContentTransitionScope.SlideDirection.End)
+            },
+            popExitTransition = {
+                if (betweenTabs()) fadeOut(SiseMotion.spec()) else sideOut(AnimatedContentTransitionScope.SlideDirection.End)
+            },
+        ) {
+            composable<HomeRoute> {
+                AboveBar(barHeight) {
+                    HomeScreen(
+                        onSearchClick = { openTab(MainTab.SEARCH) },
+                        onOpenCase = openCase,
+                        onSearchAcuerdos = { query -> navController.navigate(AcuerdoSearchRoute(query.ifBlank { null })) },
+                        onCaseLinkFound = appViewModel::onCaseCaptured,
                     )
-                },
-                onOpenCase = { other -> navController.navigate(CaseRoute(other)) },
-            )
+                }
+            }
+            composable<AgendaRoute> {
+                AboveBar(barHeight) { AgendaScreen(onOpenCase = openCase) }
+            }
+            composable<SearchTabRoute> {
+                AboveBar(barHeight) {
+                    SearchScreen(
+                        onBack = null,
+                        onOpenPortal = openPortal,
+                        onCaseLinkFound = appViewModel::onCaseCaptured,
+                        onOpenCase = openSavedCase,
+                    )
+                }
+            }
+            composable<SettingsRoute> {
+                AboveBar(barHeight) { SettingsScreen(onImportFile = appViewModel::onImportFile) }
+            }
+            composable<AcuerdoSearchRoute> {
+                AcuerdoSearchScreen(
+                    onBack = back,
+                    onOpenAcuerdo = { neun, orden -> navController.navigate(AcuerdoRoute(neun, orden)) },
+                    onOpenCase = openCase,
+                )
+            }
+            composable<SearchRoute> {
+                SearchScreen(
+                    onBack = back,
+                    onOpenPortal = openPortal,
+                    onCaseLinkFound = appViewModel::onCaseCaptured,
+                    onOpenCase = openSavedCase,
+                )
+            }
+            composable<PortalRoute> { entry ->
+                PortalScreen(
+                    circuito = entry.toRoute<PortalRoute>().circuito,
+                    onBack = back,
+                    onCaseCaptured = appViewModel::onCaseCaptured,
+                )
+            }
+            composable<CaseRoute> { entry ->
+                val neun = entry.toRoute<CaseRoute>().neun
+                CaseScreen(
+                    onBack = back,
+                    onOpenAcuerdo = { orden -> navController.navigate(AcuerdoRoute(neun, orden)) },
+                    onSearchRelated = { related ->
+                        navController.navigate(
+                            SearchRoute(
+                                expediente = related.expediente,
+                                organoName = OrganoTitle.organo(related.organo),
+                                tipoAsuntoName = OrganoTitle.tipoAsunto(related.organo),
+                            ),
+                        )
+                    },
+                    onOpenCase = openCase,
+                )
+            }
+            composable<AcuerdoRoute> {
+                AcuerdoScreen(onBack = back)
+            }
         }
-        composable<AcuerdoRoute> {
-            AcuerdoScreen(onBack = { navController.popBackStack() })
+
+        AnimatedVisibility(
+            visible = currentTab != null,
+            enter = slideInVertically(SiseMotion.spec()) { it },
+            exit = slideOutVertically(SiseMotion.spec()) { it },
+            modifier = Modifier.align(Alignment.BottomCenter),
+        ) {
+            val unseen by appViewModel.unseenCount.collectAsStateWithLifecycle()
+            MainBar(
+                current = currentTab,
+                unseen = unseen,
+                onOpen = openTab,
+                modifier = Modifier.onSizeChanged { barHeightPx = it.height },
+            )
         }
     }
 
@@ -173,11 +284,74 @@ fun SiseNavHost(
         Toast.makeText(context, text, Toast.LENGTH_LONG).show()
     }
 
-    val openCase by appViewModel.openCase.collectAsStateWithLifecycle()
-    LaunchedEffect(openCase) {
-        openCase?.let { neun ->
+    val caseToOpen by appViewModel.openCase.collectAsStateWithLifecycle()
+    LaunchedEffect(caseToOpen) {
+        caseToOpen?.let { neun ->
             openSavedCase(neun)
             appViewModel.onCaseOpened()
         }
     }
+}
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.sideIn(
+    direction: AnimatedContentTransitionScope.SlideDirection,
+): EnterTransition = slideIntoContainer(direction, SiseMotion.spec()) { it / SIDE_FRACTION } + fadeIn(SiseMotion.spec())
+
+private fun AnimatedContentTransitionScope<NavBackStackEntry>.sideOut(
+    direction: AnimatedContentTransitionScope.SlideDirection,
+): ExitTransition = slideOutOfContainer(direction, SiseMotion.spec()) { it / SIDE_FRACTION } + fadeOut(SiseMotion.spec())
+
+/** Screens move an eighth of the width: enough to show the direction. */
+private const val SIDE_FRACTION = 8
+
+/** A main screen, kept clear of the bottom bar drawn over it. */
+@Composable
+private fun AboveBar(barHeight: Dp, content: @Composable () -> Unit) {
+    val padding = PaddingValues(bottom = barHeight)
+    Box(
+        Modifier
+            .padding(padding)
+            .consumeWindowInsets(padding),
+    ) { content() }
+}
+
+@Composable
+private fun MainBar(current: MainTab?, unseen: Int, onOpen: (MainTab) -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(modifier) {
+        HorizontalDivider(color = colors.outlineVariant)
+        NavigationBar(containerColor = colors.surfaceContainerLow) {
+            MainTab.entries.forEach { tab ->
+                NavigationBarItem(
+                    selected = tab == current,
+                    onClick = { if (tab != current) onOpen(tab) },
+                    icon = {
+                        BadgedBox(
+                            badge = {
+                                if (tab == MainTab.HOME && unseen > 0) {
+                                    Badge(containerColor = colors.tertiary, contentColor = colors.onTertiary) { Text(unseen.toString()) }
+                                }
+                            },
+                        ) { Icon(tab.icon(), contentDescription = null) }
+                    },
+                    label = { Text(stringResource(tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    colors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = colors.onPrimaryContainer,
+                        selectedTextColor = colors.primary,
+                        indicatorColor = colors.primaryContainer,
+                        unselectedIconColor = colors.onSurfaceVariant,
+                        unselectedTextColor = colors.onSurfaceVariant,
+                    ),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun MainTab.icon(): Painter = when (this) {
+    MainTab.HOME -> painterResource(R.drawable.ic_folder)
+    MainTab.AGENDA -> painterResource(R.drawable.ic_event)
+    MainTab.SEARCH -> rememberVectorPainter(Icons.Filled.Search)
+    MainTab.SETTINGS -> rememberVectorPainter(Icons.Filled.Settings)
 }

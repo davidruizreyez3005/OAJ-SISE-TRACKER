@@ -14,22 +14,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Check
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -37,7 +29,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import mx.sisetracker.R
@@ -45,6 +36,8 @@ import mx.sisetracker.core.Materia
 import mx.sisetracker.core.OrganoClase
 import mx.sisetracker.core.OrganoKind
 import mx.sisetracker.ui.components.IconBadge
+import mx.sisetracker.ui.components.SearchField
+import mx.sisetracker.ui.components.SiseSheet
 import mx.sisetracker.ui.components.icon
 
 /**
@@ -54,7 +47,6 @@ import mx.sisetracker.ui.components.icon
  * Everything in it is already loaded (see [BundledOrganos]): opening it never
  * waits on the portal.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun OrganoPickerSheet(
     state: SearchUiState,
@@ -66,11 +58,7 @@ internal fun OrganoPickerSheet(
     onSelect: (KnownOrgano) -> Unit,
     onDismiss: () -> Unit,
 ) {
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
-        containerColor = MaterialTheme.colorScheme.surface,
-    ) {
+    SiseSheet(onDismiss) { close ->
         OrganoPicker(
             state = state,
             onQueryChange = onQueryChange,
@@ -78,7 +66,10 @@ internal fun OrganoPickerSheet(
             onClase = onClase,
             onMateria = onMateria,
             onShowClosed = onShowClosed,
-            onSelect = onSelect,
+            onSelect = { organo ->
+                onSelect(organo)
+                close()
+            },
             modifier = Modifier.fillMaxHeight(),
         )
     }
@@ -110,24 +101,11 @@ internal fun OrganoPicker(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        OutlinedTextField(
+        SearchField(
             value = state.organoQuery,
             onValueChange = onQueryChange,
-            label = { Text(stringResource(R.string.organo_picker_query)) },
-            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-            trailingIcon = {
-                if (state.organoQuery.isNotEmpty()) {
-                    IconButton(onClick = { onQueryChange("") }) {
-                        Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.action_clear))
-                    }
-                }
-            },
-            singleLine = true,
-            shape = MaterialTheme.shapes.medium,
-            keyboardOptions = KeyboardOptions(autoCorrectEnabled = false, imeAction = ImeAction.Search),
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 16.dp, vertical = 12.dp),
+            label = stringResource(R.string.organo_picker_query),
+            modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
         )
         PickerFilters(state, onKind, onClase, onMateria, onShowClosed)
         Text(

@@ -11,15 +11,13 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -29,15 +27,14 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.withResumed
 import mx.sisetracker.R
-import mx.sisetracker.ui.theme.LocalBrandColors
+import mx.sisetracker.ui.components.IconBadge
 
 /**
  * The device's own unlock: fingerprint, face or screen lock, through
@@ -106,7 +103,7 @@ enum class LockState { CHECKING, LOCKED, UNLOCKED }
  */
 @Composable
 fun LockScreen(onUnlock: () -> Unit) {
-    val brand = LocalBrandColors.current
+    val colors = MaterialTheme.colorScheme
     val unlock by rememberUpdatedState(onUnlock)
     val lifecycle = LocalLifecycleOwner.current.lifecycle
     LaunchedEffect(Unit) {
@@ -116,35 +113,26 @@ fun LockScreen(onUnlock: () -> Unit) {
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(Brush.verticalGradient(listOf(brand.topBar, brand.topBarDeep)))
+            .background(colors.background)
             .padding(32.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Icon(
-            Icons.Filled.Lock,
-            contentDescription = null,
-            tint = brand.goldOnTopBar,
-            modifier = Modifier
-                .size(88.dp)
-                .background(Color.White.copy(alpha = 0.12f), CircleShape)
-                .padding(22.dp),
-        )
+        IconBadge(rememberVectorPainter(Icons.Filled.Lock), size = 88.dp)
         Text(
             stringResource(R.string.lock_title),
             style = MaterialTheme.typography.headlineSmall,
-            color = brand.onTopBar,
+            color = colors.onBackground,
             textAlign = TextAlign.Center,
         )
         Text(
             stringResource(R.string.lock_body),
             style = MaterialTheme.typography.bodyMedium,
-            color = brand.onTopBarVariant,
+            color = colors.onSurfaceVariant,
             textAlign = TextAlign.Center,
         )
-        Button(
-            onClick = onUnlock,
-            colors = ButtonDefaults.buttonColors(containerColor = brand.onTopBar, contentColor = brand.topBar),
-        ) { Text(stringResource(R.string.lock_unlock)) }
+        Button(onClick = onUnlock, contentPadding = PaddingValues(horizontal = 32.dp, vertical = 14.dp)) {
+            Text(stringResource(R.string.lock_unlock))
+        }
     }
 }

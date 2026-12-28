@@ -13,10 +13,12 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.core.content.IntentCompat
@@ -29,6 +31,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import mx.sisetracker.core.CaseUrl
+import mx.sisetracker.data.settings.ThemeMode
 import mx.sisetracker.ui.AppViewModel
 import mx.sisetracker.ui.SiseNavHost
 import mx.sisetracker.ui.lock.DeviceUnlock
@@ -41,6 +44,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         const val ACTION_OPEN_CASE = "mx.sisetracker.action.OPEN_CASE"
         const val EXTRA_NEUN = "neun"
+
+        /** Behind the navigation buttons before Android 8.1, which can't draw them dark. */
+        private const val LEGACY_SCRIM = 0x801B1B1B.toInt()
     }
 
     private val appViewModel: AppViewModel by viewModels { AppViewModel.Factory }
@@ -48,7 +54,7 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableSiseEdgeToEdge()
+        enableEdgeToEdge()
         // No autofill suggestions in the app's fields: nothing here is a
         // login or an address, and case numbers shouldn't go to autofill services.
         window.decorView.importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS
@@ -58,7 +64,14 @@ class MainActivity : ComponentActivity() {
         scheduleDailyCheck()
         watchHearings()
         setContent {
-            SiseTrackerTheme {
+            val theme by appViewModel.theme.collectAsStateWithLifecycle()
+            val dark = when (theme) {
+                ThemeMode.SYSTEM -> isSystemInDarkTheme()
+                ThemeMode.LIGHT -> false
+                ThemeMode.DARK -> true
+            }
+            LaunchedEffect(dark) { matchSystemBars(dark) }
+            SiseTrackerTheme(darkTheme = dark) {
                 // Outside the lock, so the screens the user was on come back after unlocking.
                 val navController = rememberNavController()
                 val lock by appViewModel.lock.collectAsStateWithLifecycle()
@@ -141,9 +154,9 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    // The top app bar is deep guinda in both themes, so the status bar
-    // always needs light icons.
-    private fun enableSiseEdgeToEdge() {
-        enableEdgeToEdge(statusBarStyle = SystemBarStyle.dark(Color.TRANSPARENT))
+    /** The bars are the page's own color: dark icons on the light theme, whatever the phone's theme is. */
+    private fun matchSystemBars(dark: Boolean) {
+        val style = if (dark) SystemBarStyle.dark(Color.TRANSPARENT) else SystemBarStyle.light(Color.TRANSPARENT, LEGACY_SCRIM)
+        enableEdgeToEdge(statusBarStyle = style, navigationBarStyle = style)
     }
 }

@@ -1,39 +1,42 @@
 package mx.sisetracker.ui.cases
 
 import android.content.ClipboardManager
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.lifecycle.SavedStateHandle
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import mx.sisetracker.core.CaseUrl
 import mx.sisetracker.core.SintesisPageParser
+import mx.sisetracker.data.capture.CaptureStore
 import mx.sisetracker.data.cases.CaseRepository
+import mx.sisetracker.data.catalog.CatalogRepository
+import mx.sisetracker.data.check.DailyCheckScheduler
 import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.lookup.LookupRepository
 import mx.sisetracker.data.settings.SettingsStore
+import mx.sisetracker.testing.FakeCatalogDao
 import mx.sisetracker.testing.FakeSiseClient
-import mx.sisetracker.testing.InMemoryPreferences
 import mx.sisetracker.testing.Fixtures
+import mx.sisetracker.testing.InMemoryPreferences
 import mx.sisetracker.testing.inMemoryDatabase
 import mx.sisetracker.testing.parseCase
 import mx.sisetracker.testing.saveScreenshot
-import mx.sisetracker.data.capture.CaptureStore
-import mx.sisetracker.data.catalog.CatalogRepository
-import mx.sisetracker.data.check.DailyCheckScheduler
-import mx.sisetracker.testing.FakeCatalogDao
 import mx.sisetracker.ui.acuerdo.AcuerdoScreen
+import mx.sisetracker.ui.acuerdo.AcuerdoViewModel
+import mx.sisetracker.ui.home.HomeScreen
+import mx.sisetracker.ui.home.HomeViewModel
 import mx.sisetracker.ui.searchacuerdos.AcuerdoSearchScreen
 import mx.sisetracker.ui.searchacuerdos.AcuerdoSearchViewModel
 import mx.sisetracker.ui.settings.SettingsScreen
 import mx.sisetracker.ui.settings.SettingsViewModel
-import mx.sisetracker.ui.acuerdo.AcuerdoViewModel
-import mx.sisetracker.ui.home.HomeScreen
-import mx.sisetracker.ui.home.HomeViewModel
 import mx.sisetracker.ui.theme.SiseTrackerTheme
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -58,6 +61,7 @@ class CaseScreensTest {
     private val url = CaseUrl("1", "767", "1183/2025", "0")
     private val page = parseCase(Fixtures.CASE_1183)
     private val client = FakeSiseClient()
+    private val settings = SettingsStore(InMemoryPreferences())
     private lateinit var db: SiseDatabase
     private lateinit var repository: CaseRepository
 
@@ -99,11 +103,11 @@ class CaseScreensTest {
 
         waitForText("1183/2025")
         compose.onNodeWithText("1 nuevo").assertExists()
-        compose.onNodeWithText("Último acuerdo publicado: 01/09/2026").assertExists()
+        compose.onNodeWithText("28 acuerdos · Último acuerdo publicado: 01/09/2026").assertExists()
         compose.onRoot().saveScreenshot("home_cases_light")
 
-        compose.onNodeWithText("Filtrar mis expedientes").performTextInput("civil")
-        waitForText("Ningún expediente guardado coincide con el filtro.")
+        compose.onNodeWithText("Buscar en mis expedientes").performTextInput("civil")
+        waitForText("Ningún expediente guardado coincide.")
         compose.onNodeWithText("1183/2025").assertDoesNotExist()
     }
 
@@ -119,7 +123,7 @@ class CaseScreensTest {
 
         waitForText("No. 28")
         compose.onNodeWithText("Nuevo").assertExists()
-        compose.onNodeWithText("Acuerdos (28)").assertExists()
+        compose.onNodeWithText("Acuerdos 28").assertExists()
         compose.waitUntil(5_000) { runBlocking { repository.unseenOrdenes(neun).isEmpty() } }
         compose.onRoot().saveScreenshot("case_acuerdos_light")
         assertEquals(0, client.requests.size)
@@ -170,9 +174,9 @@ class CaseScreensTest {
                 )
             }
         }
-        waitForText("Relacionados (1)")
+        waitForText("Relacionados 1")
 
-        compose.onNodeWithText("Relacionados (1)").performClick()
+        compose.onNodeWithText("Relacionados 1").performClick()
         compose.onNodeWithText("Buscar este expediente").performClick()
         assertEquals("293/2026", searched)
 
@@ -186,13 +190,50 @@ class CaseScreensTest {
     fun `a truncated acuerdo loads its full sintesis once`() {
         runBlocking { repository.save(url, page) }
         client.onGet = { Fixtures.load(Fixtures.SINTESIS_1183_38) }
-        val viewModel = AcuerdoViewModel(neun, 38, repository)
+        val viewModel = AcuerdoViewModel(neun, 38, repository, settings, SavedStateHandle())
         compose.setContent { SiseTrackerTheme { AcuerdoScreen(onBack = {}, viewModel = viewModel) } }
 
         waitForText("Notifíquese.", substring = true)
 
         assertEquals(1, client.requests.size)
         compose.onRoot().saveScreenshot("acuerdo_38_light")
+    }
+
+    @Test
+    fun `previous and next move through the acuerdos, asking only for the sintesis shown`() {
+        runBlocking { repository.save(url, page) }
+        client.onGet = { Fixtures.load(Fixtures.SINTESIS_1183_38) }
+        val viewModel = AcuerdoViewModel(neun, 4, repository, settings, SavedStateHandle())
+        compose.setContent { SiseTrackerTheme(darkTheme = true) { AcuerdoScreen(onBack = {}, viewModel = viewModel) } }
+
+        waitForText("Se declara sin materia", substring = true)
+        compose.onNodeWithText("3 de 28").assertExists()
+        // Its résumé is whole: nothing to ask for.
+        assertEquals(0, client.requests.size)
+        compose.onNodeWithText("Anterior").performClick()
+        waitForText("Acuerdo 2")
+        compose.onNodeWithText("2 de 28").assertExists()
+        compose.onNodeWithText("Anterior").performClick()
+        waitForText("Acuerdo 1")
+        compose.onNodeWithText("Anterior").assertIsNotEnabled()
+        compose.onNodeWithText("Siguiente").performClick()
+        compose.onNodeWithText("Siguiente").performClick()
+        waitForText("3 de 28")
+        compose.onRoot().saveScreenshot("acuerdo_steps_dark")
+    }
+
+    @Test
+    fun `the sintesis' text size is kept`() {
+        runBlocking { repository.save(url, page) }
+        val viewModel = AcuerdoViewModel(neun, 4, repository, settings, SavedStateHandle())
+        compose.setContent { SiseTrackerTheme { AcuerdoScreen(onBack = {}, viewModel = viewModel) } }
+        waitForText("Se declara sin materia", substring = true)
+
+        compose.onNodeWithContentDescription("Tamaño del texto").performClick()
+        compose.onNodeWithContentDescription("Texto más grande").performClick()
+
+        waitForText("115 %")
+        assertEquals(2, runBlocking { settings.readingSize.first() })
     }
 
     @Test
@@ -203,7 +244,7 @@ class CaseScreensTest {
             val long = SintesisPageParser.parse(Fixtures.load("veracuerdo_1068-2025_orden1.html")).text
             db.caseDao().setSintesis(neun, 1, long)
         }
-        val viewModel = AcuerdoViewModel(neun, 1, repository)
+        val viewModel = AcuerdoViewModel(neun, 1, repository, settings, SavedStateHandle())
         compose.setContent { SiseTrackerTheme { AcuerdoScreen(onBack = {}, viewModel = viewModel) } }
 
         waitForText("SUSPENSIÓN DE PLANO", substring = true)
@@ -242,7 +283,6 @@ class CaseScreensTest {
     fun `settings show the daily check and catalog refresh`() {
         val context = org.robolectric.RuntimeEnvironment.getApplication()
         androidx.work.testing.WorkManagerTestInitHelper.initializeTestWorkManager(context)
-        val settings = SettingsStore(InMemoryPreferences())
         val viewModel = SettingsViewModel(
             settings,
             DailyCheckScheduler { androidx.work.WorkManager.getInstance(context) },
@@ -257,11 +297,14 @@ class CaseScreensTest {
             mx.sisetracker.data.capture.DownloadsSaver(context),
             mx.sisetracker.data.transfer.CaseListTransfer(context, repository, java.io.File(context.cacheDir, "shared-test")),
         )
-        compose.setContent { SiseTrackerTheme { SettingsScreen(onBack = {}, viewModel = viewModel) } }
+        compose.setContent { SiseTrackerTheme { SettingsScreen(viewModel = viewModel) } }
 
         waitForText("Revisión automática")
         compose.onNodeWithText("Cada día").assertExists()
         compose.onRoot().saveScreenshot("settings_light")
+        // Catalogs and diagnostics are folded away.
+        compose.onNodeWithText("Actualizar catálogos").assertDoesNotExist()
+        compose.onNodeWithText("Catálogos y diagnóstico").performScrollTo().performClick()
         compose.onNodeWithText("Actualizar catálogos").performScrollTo().performClick()
         waitForText("Catálogos borrados. Se cargarán de nuevo al usarlos.")
 

@@ -11,6 +11,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -24,6 +25,7 @@ import mx.sisetracker.data.net.PortalError
 import mx.sisetracker.data.net.PortalResult
 import mx.sisetracker.data.net.portalCall
 import mx.sisetracker.data.settings.SettingsStore
+import mx.sisetracker.data.settings.ThemeMode
 import mx.sisetracker.data.transfer.CaseListTransfer
 import mx.sisetracker.ui.lock.LockState
 
@@ -59,6 +61,13 @@ class AppViewModel(
     /** Ajustes → "Bloquear la app": locked on start, and after [LOCK_AFTER_MILLIS] in the background. */
     val lock: StateFlow<LockState> = _lock.asStateFlow()
     private var hiddenSince: Long? = null
+
+    val theme: StateFlow<ThemeMode> = settings.themeMode.stateIn(viewModelScope, SharingStarted.Eagerly, ThemeMode.SYSTEM)
+
+    /** Unseen acuerdos across the saved cases: the badge on "Expedientes". */
+    val unseenCount: StateFlow<Int> = cases.observeSummaries()
+        .map { summaries -> summaries.sumOf { it.unseenCount } }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0)
 
     private val _capture = MutableStateFlow<CaptureUiState?>(null)
     val capture: StateFlow<CaptureUiState?> = _capture.asStateFlow()

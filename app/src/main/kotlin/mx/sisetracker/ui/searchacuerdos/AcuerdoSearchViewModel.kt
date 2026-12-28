@@ -1,9 +1,11 @@
 package mx.sisetracker.ui.searchacuerdos
 
 import androidx.lifecycle.ViewModel
+import androidx.lifecycle.createSavedStateHandle
 import androidx.lifecycle.viewModelScope
 import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
+import androidx.navigation.toRoute
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.FlowPreview
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -17,11 +19,12 @@ import mx.sisetracker.container
 import mx.sisetracker.core.FtsQuery
 import mx.sisetracker.data.cases.CaseRepository
 import mx.sisetracker.data.db.AcuerdoSearchResult
+import mx.sisetracker.ui.AcuerdoSearchRoute
 
 /** Search across every saved acuerdo. Local only: no portal requests. */
 @OptIn(FlowPreview::class, ExperimentalCoroutinesApi::class)
-class AcuerdoSearchViewModel(private val cases: CaseRepository) : ViewModel() {
-    private val _query = MutableStateFlow("")
+class AcuerdoSearchViewModel(private val cases: CaseRepository, initialQuery: String = "") : ViewModel() {
+    private val _query = MutableStateFlow(initialQuery)
     val query: StateFlow<String> = _query.asStateFlow()
 
     /** Null until the query has something to search for. */
@@ -39,7 +42,10 @@ class AcuerdoSearchViewModel(private val cases: CaseRepository) : ViewModel() {
         private const val DEBOUNCE_MILLIS = 250L
 
         val Factory = viewModelFactory {
-            initializer { AcuerdoSearchViewModel(this.container.caseRepository) }
+            initializer {
+                val route = createSavedStateHandle().toRoute<AcuerdoSearchRoute>()
+                AcuerdoSearchViewModel(this.container.caseRepository, route.query.orEmpty())
+            }
         }
     }
 }

@@ -1,10 +1,11 @@
 package mx.sisetracker.ui.components
 
 import androidx.annotation.StringRes
-import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -45,7 +46,7 @@ fun MessageCard(
     modifier: Modifier = Modifier,
     tone: MessageTone = MessageTone.INFO,
     icon: Painter? = null,
-    actions: @Composable () -> Unit = {},
+    actions: (@Composable () -> Unit)? = null,
 ) {
     val colors = MaterialTheme.colorScheme
     val (container, content) = when (tone) {
@@ -57,16 +58,18 @@ fun MessageCard(
         shape = MaterialTheme.shapes.medium,
         colors = CardDefaults.cardColors(containerColor = container, contentColor = content),
     ) {
-        Row(modifier = Modifier.padding(16.dp)) {
+        // Buttons bring their own space below them.
+        Row(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = if (actions != null) 4.dp else 14.dp)) {
             Icon(
                 icon ?: rememberVectorPainter(if (tone == MessageTone.ERROR) Icons.Filled.Warning else Icons.Filled.Info),
                 contentDescription = null,
                 tint = if (tone == MessageTone.ERROR) colors.error else colors.primary,
                 modifier = Modifier.padding(end = 12.dp, top = 2.dp),
             )
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column {
                 Text(text, style = MaterialTheme.typography.bodyMedium)
-                actions()
+                // Aligned with the text, not with the button's own padding.
+                if (actions != null) Box(Modifier.offset(x = (-12).dp)) { actions() }
             }
         }
     }

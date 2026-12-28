@@ -25,6 +25,8 @@ class AudienciasTest {
         assertEquals(incidental, Audiencias.next(captura, LocalDate.of(2025, 12, 1)))
         assertEquals(incidental, Audiencias.next(captura, LocalDate.of(2025, 12, 5)))
         assertNull(Audiencias.next(captura, LocalDate.of(2025, 12, 6)))
+        assertEquals(listOf(incidental), Audiencias.upcoming(captura, LocalDate.of(2025, 12, 1)))
+        assertEquals(emptyList<Audiencia>(), Audiencias.upcoming(captura, LocalDate.of(2025, 12, 6)))
     }
 
     @Test

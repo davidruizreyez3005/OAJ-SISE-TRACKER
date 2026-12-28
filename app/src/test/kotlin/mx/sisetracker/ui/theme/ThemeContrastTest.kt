@@ -18,8 +18,19 @@ class ThemeContrastTest {
     @Test
     fun `text on the guinda header bands meets WCAG AA`() {
         val failures = listOf(LightBrand, DarkBrand).flatMap { brand ->
-            listOf(brand.topBar, brand.topBarDeep).flatMap { band ->
-                listOf(brand.onTopBar, brand.onTopBarVariant, brand.goldOnTopBar).map { text -> contrast(band, text) }
+            listOf(brand.feature, brand.featureDeep).flatMap { band ->
+                listOf(brand.onFeature, brand.onFeatureVariant, brand.goldOnFeature).map { text -> contrast(band, text) }
+            }
+        }.filter { it < 4.5 }
+        assertTrue("Below 4.5:1: $failures", failures.isEmpty())
+    }
+
+    @Test
+    fun `text on cards and on new acuerdos meets WCAG AA`() {
+        val failures = listOf(LightColors to LightBrand, DarkColors to DarkBrand).flatMap { (scheme, brand) ->
+            listOf(brand.card, brand.newTint, scheme.background, scheme.surfaceContainerLow).flatMap { surface ->
+                listOf(scheme.onSurface, scheme.onSurfaceVariant, scheme.primary, scheme.secondary, scheme.error)
+                    .map { text -> contrast(surface, text) }
             }
         }.filter { it < 4.5 }
         assertTrue("Below 4.5:1: $failures", failures.isEmpty())

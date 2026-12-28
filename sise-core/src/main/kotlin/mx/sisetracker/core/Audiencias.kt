@@ -52,6 +52,10 @@ object Audiencias {
             .map { (kind, record) -> Audiencia(tipo(kind), record.second, times[record.first]) }
     }
 
+    /** The hearings on or after [today], soonest first; one with no known hour goes first on its day. */
+    fun upcoming(entries: List<CapturaEntry>, today: LocalDate): List<Audiencia> =
+        scheduled(entries).filter { it.fecha >= today }.sortedWith(compareBy({ it.fecha }, { it.hora }))
+
     /** The soonest hearing on or after [today], or null. */
     fun next(entries: List<CapturaEntry>, today: LocalDate): Audiencia? =
         scheduled(entries).filter { it.fecha >= today }.minByOrNull { it.fecha }

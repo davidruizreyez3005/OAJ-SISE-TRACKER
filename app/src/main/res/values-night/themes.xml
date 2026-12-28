@@ -1,3 +1,7 @@
 <resources>
-    <style name="Theme.SiseTracker" parent="android:Theme.Material.NoActionBar" />
+    <color name="window_background">#171113</color>
+
+    <style name="Theme.SiseTracker" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>

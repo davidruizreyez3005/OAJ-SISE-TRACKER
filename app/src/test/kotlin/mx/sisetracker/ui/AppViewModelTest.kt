@@ -120,7 +120,7 @@ class AppViewModelTest {
         val file = checkNotNull(transfer.exportFile())
 
         val text = file.readText()
-        assertTrue(text.startsWith("SISE Tracker: 2 expedientes guardados, "))
+        assertTrue(text.startsWith("SISE Tracker 2: 2 expedientes guardados, "))
         assertTrue(text.lines().containsAll(listOf(url.toUrl(), other.toUrl())))
         assertTrue(file.name.matches(Regex("sise-expedientes-\\d{8}\\.txt")))
 

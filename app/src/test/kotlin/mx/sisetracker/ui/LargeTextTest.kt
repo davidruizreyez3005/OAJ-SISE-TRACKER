@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.unit.Density
+import androidx.lifecycle.SavedStateHandle
 import androidx.work.WorkManager
 import androidx.work.testing.WorkManagerTestInitHelper
 import java.io.File
@@ -39,6 +40,8 @@ import mx.sisetracker.testing.parseCase
 import mx.sisetracker.testing.saveScreenshot
 import mx.sisetracker.ui.acuerdo.AcuerdoScreen
 import mx.sisetracker.ui.acuerdo.AcuerdoViewModel
+import mx.sisetracker.ui.agenda.AgendaScreen
+import mx.sisetracker.ui.agenda.AgendaViewModel
 import mx.sisetracker.ui.cases.CaseScreen
 import mx.sisetracker.ui.cases.CaseViewModel
 import mx.sisetracker.ui.home.HomeScreen
@@ -131,7 +134,7 @@ class LargeTextTest {
 
     @Test
     fun acuerdo() {
-        val viewModel = AcuerdoViewModel(neun, 4, repository)
+        val viewModel = AcuerdoViewModel(neun, 4, repository, settings, SavedStateHandle())
         show { AcuerdoScreen(onBack = {}, viewModel = viewModel) }
 
         waitForText("Se declara sin materia")
@@ -143,9 +146,9 @@ class LargeTextTest {
         val viewModel = SearchViewModel(CatalogRepository(FakeCatalogDao(), client), LookupRepository(client), FakeSavedCases(), settings)
         show { SearchScreen(onBack = {}, onOpenPortal = {}, onCaseLinkFound = {}, onOpenCase = {}, viewModel = viewModel) }
 
-        waitForText("Órgano jurisdiccional")
+        waitForText("Órgano")
         compose.onRoot().saveScreenshot("large_search_light")
-        compose.onNodeWithText("Buscar").performScrollTo()
+        compose.onNodeWithText("Abrir en el portal").performScrollTo()
         compose.onRoot().saveScreenshot("large_search_bottom_light")
     }
 
@@ -163,12 +166,21 @@ class LargeTextTest {
             DownloadsSaver(context),
             CaseListTransfer(context, repository, File(context.cacheDir, "shared-large")),
         )
-        show { SettingsScreen(onBack = {}, viewModel = viewModel) }
+        show { SettingsScreen(viewModel = viewModel) }
 
         waitForText("Última revisión")
         compose.onRoot().saveScreenshot("large_settings_light")
         compose.onNodeWithText("Bloquear la app").performScrollTo()
         compose.onRoot().saveScreenshot("large_settings_privacy_light")
+    }
+
+    @Test
+    fun agenda() {
+        val viewModel = AgendaViewModel(repository, settings, today = { today })
+        show { AgendaScreen(onOpenCase = {}, viewModel = viewModel) }
+
+        waitForText("A las 11:03")
+        compose.onRoot().saveScreenshot("large_agenda_light")
     }
 
     @Test

@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -26,9 +25,8 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -59,11 +57,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.painter.Painter
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
@@ -90,11 +85,12 @@ import mx.sisetracker.data.net.PortalError
 import mx.sisetracker.data.settings.CheckReport
 import mx.sisetracker.data.settings.CrawlStatus
 import mx.sisetracker.data.settings.SettingsStore
+import mx.sisetracker.data.settings.ThemeMode
 import mx.sisetracker.data.transfer.CaseListTransfer
-import mx.sisetracker.ui.components.BackButton
-import mx.sisetracker.ui.components.MessageCard
+import mx.sisetracker.ui.components.ScreenTitle
+import mx.sisetracker.ui.components.SectionLabel
 import mx.sisetracker.ui.components.SiseMotion
-import mx.sisetracker.ui.components.SiseTopAppBar
+import mx.sisetracker.ui.components.StatusBarSpace
 import mx.sisetracker.ui.components.messageRes
 import mx.sisetracker.ui.components.rememberNotificationPermission
 import mx.sisetracker.ui.components.siseCardBorder
@@ -104,7 +100,6 @@ import mx.sisetracker.ui.lock.LocalDeviceUnlock
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
-    onBack: () -> Unit,
     onImportFile: (Uri) -> Unit = {},
     viewModel: SettingsViewModel = viewModel(factory = SettingsViewModel.Factory),
 ) {
@@ -173,6 +168,7 @@ fun SettingsScreen(
             else -> lockUnavailable = true
         }
     }
+    var advanced by rememberSaveable { mutableStateOf(false) }
     var confirmCrawl by remember { mutableStateOf(false) }
     if (confirmCrawl) {
         AlertDialog(
@@ -199,7 +195,7 @@ fun SettingsScreen(
     }
 
     Scaffold(
-        topBar = { SiseTopAppBar(stringResource(R.string.settings_title), navigationIcon = { BackButton(onBack) }) },
+        topBar = { StatusBarSpace() },
         snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         if (!state.loaded) return@Scaffold
@@ -209,10 +205,11 @@ fun SettingsScreen(
                 .padding(padding)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(16.dp),
+                .padding(bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            SettingsSection(stringResource(R.string.settings_section_avisos), rememberVectorPainter(Icons.Filled.Notifications)) {
+            ScreenTitle(stringResource(R.string.settings_title))
+            SettingsSection(stringResource(R.string.settings_section_avisos)) {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_daily_check)) },
                     supportingContent = { Text(stringResource(R.string.settings_daily_check_help)) },
@@ -244,7 +241,7 @@ fun SettingsScreen(
                         }
                     }
                 }
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                RowDivider()
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_hearing_reminders)) },
                     supportingContent = { Text(stringResource(R.string.settings_hearing_reminders_help)) },
@@ -256,7 +253,7 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsSection(stringResource(R.string.settings_section_expedientes), painterResource(R.drawable.ic_folder)) {
+            SettingsSection(stringResource(R.string.settings_section_expedientes)) {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_export)) },
                     supportingContent = {
@@ -273,7 +270,7 @@ fun SettingsScreen(
                     },
                     colors = transparent,
                 )
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+                RowDivider()
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_import)) },
                     supportingContent = { Text(stringResource(R.string.settings_import_help)) },
@@ -285,7 +282,27 @@ fun SettingsScreen(
                 )
             }
 
-            SettingsSection(stringResource(R.string.settings_section_privacidad), rememberVectorPainter(Icons.Filled.Lock)) {
+            SettingsSection(stringResource(R.string.settings_section_apariencia)) {
+                Text(
+                    stringResource(R.string.settings_theme),
+                    style = MaterialTheme.typography.bodyLarge,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp),
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp),
+                ) {
+                    ThemeMode.entries.forEach { mode ->
+                        FilterChip(
+                            selected = state.theme == mode,
+                            onClick = { viewModel.onThemeChange(mode) },
+                            label = { Text(stringResource(mode.labelRes())) },
+                        )
+                    }
+                }
+            }
+
+            SettingsSection(stringResource(R.string.settings_section_privacidad)) {
                 ListItem(
                     headlineContent = { Text(stringResource(R.string.settings_app_lock)) },
                     supportingContent = {
@@ -304,78 +321,21 @@ fun SettingsScreen(
                     colors = transparent,
                     modifier = Modifier.clickable { onLockToggle(!state.appLock) },
                 )
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    Text(
-                        stringResource(R.string.settings_recents_hidden),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                    )
-                }
-            }
-
-            SettingsSection(stringResource(R.string.settings_section_catalogos), painterResource(R.drawable.ic_account_balance)) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_refresh_catalogs)) },
-                    supportingContent = { Text(stringResource(R.string.settings_refresh_catalogs_help)) },
-                    leadingContent = { Icon(Icons.Filled.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-                    colors = transparent,
-                    modifier = Modifier.clickable(onClick = viewModel::onRefreshCatalogs),
-                )
-            }
-
-            SettingsSection(stringResource(R.string.settings_section_diagnostico), rememberVectorPainter(Icons.Filled.Build)) {
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_capture)) },
-                    supportingContent = { Text(stringResource(R.string.settings_capture_help)) },
-                    trailingContent = { Switch(checked = state.captureEnabled, onCheckedChange = viewModel::onCaptureChange) },
-                    colors = transparent,
-                    modifier = Modifier.clickable { viewModel.onCaptureChange(!state.captureEnabled) },
-                )
-                HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                ListItem(
-                    headlineContent = { Text(stringResource(R.string.settings_crawl)) },
-                    supportingContent = {
-                        Column {
-                            Text(stringResource(R.string.settings_crawl_help))
-                            crawlStatusText(state.crawlStatus)?.let { status ->
-                                Text(
-                                    status,
-                                    color = MaterialTheme.colorScheme.secondary,
-                                    modifier = Modifier.padding(top = 4.dp),
-                                )
-                            }
-                        }
+                RowDivider()
+                val privacy = stringResource(R.string.settings_privacy)
+                Text(
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                        privacy + " " + stringResource(R.string.settings_recents_hidden)
+                    } else {
+                        privacy
                     },
-                    trailingContent = { Switch(checked = state.crawlEnabled, onCheckedChange = onCrawlToggle) },
-                    colors = transparent,
-                    modifier = Modifier.clickable { onCrawlToggle(!state.crawlEnabled) },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 14.dp),
                 )
-                if (state.captureCount > 0 || state.captureEnabled || state.crawlEnabled) {
-                    HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
-                    ListItem(
-                        headlineContent = {
-                            Text(pluralStringResource(R.plurals.settings_capture_count, state.captureCount, state.captureCount))
-                        },
-                        supportingContent = {
-                            FlowRow {
-                                TextButton(onClick = viewModel::onSaveCaptures, enabled = state.captureCount > 0) {
-                                    Text(stringResource(R.string.settings_capture_save))
-                                }
-                                TextButton(onClick = viewModel::onShareCaptures, enabled = state.captureCount > 0) {
-                                    Text(stringResource(R.string.settings_capture_share))
-                                }
-                                TextButton(onClick = viewModel::onClearCaptures, enabled = state.captureCount > 0) {
-                                    Text(stringResource(R.string.action_delete))
-                                }
-                            }
-                        },
-                        colors = transparent,
-                    )
-                }
             }
 
-            SettingsSection(stringResource(R.string.settings_section_acerca), rememberVectorPainter(Icons.Filled.Info)) {
+            SettingsSection(stringResource(R.string.settings_section_acerca)) {
                 ListItem(
                     headlineContent = {
                         Text(stringResource(R.string.settings_version, BuildConfig.VERSION_NAME, BuildConfig.VERSION_CODE))
@@ -387,12 +347,93 @@ fun SettingsScreen(
                     },
                     colors = transparent,
                 )
+                Text(
+                    stringResource(R.string.settings_about),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
+                )
             }
 
-            MessageCard(
-                text = stringResource(R.string.settings_privacy),
-                icon = rememberVectorPainter(Icons.Filled.Lock),
-            )
+            SettingsSection(stringResource(R.string.settings_section_avanzado)) {
+                ListItem(
+                    headlineContent = { Text(stringResource(R.string.settings_advanced)) },
+                    supportingContent = { Text(stringResource(R.string.settings_advanced_help)) },
+                    trailingContent = {
+                        Icon(
+                            if (advanced) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+                            contentDescription = stringResource(if (advanced) R.string.action_collapse else R.string.action_expand),
+                        )
+                    },
+                    colors = transparent,
+                    modifier = Modifier.clickable { advanced = !advanced },
+                )
+                AnimatedVisibility(
+                    visible = advanced,
+                    enter = fadeIn(SiseMotion.spec()) + expandVertically(SiseMotion.spec()),
+                    exit = fadeOut(SiseMotion.spec()) + shrinkVertically(SiseMotion.spec()),
+                ) {
+                    Column {
+                        RowDivider()
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.settings_refresh_catalogs)) },
+                            supportingContent = { Text(stringResource(R.string.settings_refresh_catalogs_help)) },
+                            leadingContent = { Icon(Icons.Filled.Refresh, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+                            colors = transparent,
+                            modifier = Modifier.clickable(onClick = viewModel::onRefreshCatalogs),
+                        )
+                        RowDivider()
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.settings_capture)) },
+                            supportingContent = { Text(stringResource(R.string.settings_capture_help)) },
+                            trailingContent = { Switch(checked = state.captureEnabled, onCheckedChange = viewModel::onCaptureChange) },
+                            colors = transparent,
+                            modifier = Modifier.clickable { viewModel.onCaptureChange(!state.captureEnabled) },
+                        )
+                        RowDivider()
+                        ListItem(
+                            headlineContent = { Text(stringResource(R.string.settings_crawl)) },
+                            supportingContent = {
+                                Column {
+                                    Text(stringResource(R.string.settings_crawl_help))
+                                    crawlStatusText(state.crawlStatus)?.let { status ->
+                                        Text(
+                                            status,
+                                            color = MaterialTheme.colorScheme.secondary,
+                                            modifier = Modifier.padding(top = 4.dp),
+                                        )
+                                    }
+                                }
+                            },
+                            trailingContent = { Switch(checked = state.crawlEnabled, onCheckedChange = onCrawlToggle) },
+                            colors = transparent,
+                            modifier = Modifier.clickable { onCrawlToggle(!state.crawlEnabled) },
+                        )
+                        if (state.captureCount > 0 || state.captureEnabled || state.crawlEnabled) {
+                            RowDivider()
+                            ListItem(
+                                headlineContent = {
+                                    Text(pluralStringResource(R.plurals.settings_capture_count, state.captureCount, state.captureCount))
+                                },
+                                supportingContent = {
+                                    FlowRow {
+                                        TextButton(onClick = viewModel::onSaveCaptures, enabled = state.captureCount > 0) {
+                                            Text(stringResource(R.string.settings_capture_save))
+                                        }
+                                        TextButton(onClick = viewModel::onShareCaptures, enabled = state.captureCount > 0) {
+                                            Text(stringResource(R.string.settings_capture_share))
+                                        }
+                                        TextButton(onClick = viewModel::onClearCaptures, enabled = state.captureCount > 0) {
+                                            Text(stringResource(R.string.action_delete))
+                                        }
+                                    }
+                                },
+                                colors = transparent,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -520,19 +561,21 @@ private fun TimeDialog(initial: LocalTime, onPicked: (LocalTime) -> Unit, onDism
     )
 }
 
-/** A titled group of settings: a gold title with its icon over a card. */
+@StringRes
+private fun ThemeMode.labelRes(): Int = when (this) {
+    ThemeMode.SYSTEM -> R.string.settings_theme_system
+    ThemeMode.LIGHT -> R.string.settings_theme_light
+    ThemeMode.DARK -> R.string.settings_theme_dark
+}
+
 @Composable
-private fun SettingsSection(title: String, icon: Painter, content: @Composable ColumnScope.() -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 4.dp)) {
-            Icon(icon, contentDescription = null, tint = MaterialTheme.colorScheme.secondary, modifier = Modifier.size(18.dp))
-            Text(
-                title,
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.secondary,
-                modifier = Modifier.padding(start = 8.dp),
-            )
-        }
+private fun RowDivider() = HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
+
+/** A titled group of settings, on one card. */
+@Composable
+private fun SettingsSection(title: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(modifier = Modifier.padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(title, modifier = Modifier.padding(start = 4.dp))
         Card(
             shape = MaterialTheme.shapes.large,
             colors = siseCardColors(),

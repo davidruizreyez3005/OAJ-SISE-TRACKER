@@ -2,6 +2,7 @@ package mx.sisetracker.ui.components
 
 import android.content.ClipData
 import android.os.Build
+import android.widget.Toast
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -20,20 +21,21 @@ import mx.sisetracker.core.CaseUrl
  * Copies a case's direct link on the portal (its `vercaptura.aspx` URL) to
  * the clipboard: the URL alone, never case text. It opens the case in any
  * browser with no captcha, and pastes back into the app ("Pegar enlace del
- * portal"). Where the system doesn't confirm copies itself, says so in
- * [snackbarHostState].
+ * portal"). Where the system doesn't confirm copies itself, a toast does: it
+ * shows above a sheet, which a snackbar wouldn't.
  */
 @Composable
-fun rememberCopyPortalLink(snackbarHostState: SnackbarHostState): (url: String) -> Unit {
+fun rememberCopyPortalLink(): (url: String) -> Unit {
     val clipboard = LocalClipboard.current
+    val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val label = stringResource(R.string.portal_link_clip_label)
     val copied = stringResource(R.string.portal_link_copied)
-    return remember(clipboard, scope, label, copied, snackbarHostState) {
+    return remember(clipboard, context, scope, label, copied) {
         { url ->
             scope.launch {
                 clipboard.setClipEntry(ClipEntry(ClipData.newPlainText(label, url)))
-                if (showsOwnCopyConfirmation()) snackbarHostState.showSnackbar(copied)
+                if (showsOwnCopyConfirmation()) Toast.makeText(context, copied, Toast.LENGTH_SHORT).show()
             }
         }
     }

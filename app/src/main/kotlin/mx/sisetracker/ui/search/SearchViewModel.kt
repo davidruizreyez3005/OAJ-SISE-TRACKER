@@ -263,7 +263,12 @@ class SearchViewModel(
     }
 
     fun onCaseOpened() {
-        _state.update { it.copy(openCase = null) }
+        _state.update { it.copy(openCase = null, lookup = LookupState.None) }
+    }
+
+    /** The answer's sheet was closed: the form stays as it was. */
+    fun onResultDismissed() {
+        _state.update { if (it.lookup == LookupState.Loading) it else it.copy(lookup = LookupState.None) }
     }
 
     /** The circuit to open on the portal (the chosen one, else the órgano's), remembered as the last one used. */

@@ -114,35 +114,44 @@ internal val DarkColors: ColorScheme = darkColorScheme(
 )
 
 /**
- * Brand chrome outside Material's scheme: the top app bar, the header bands
- * that continue it (from [topBar] to [topBarDeep]), the text on them and the
- * gold rule.
+ * Brand accents outside Material's scheme: the guinda feature card (from
+ * [feature] to [featureDeep]) and the text on it, the gold rule, the cards'
+ * surface and the tint behind anything new.
  */
 @Immutable
 data class BrandColors(
-    val topBar: Color,
-    val topBarDeep: Color,
-    val onTopBar: Color,
-    val onTopBarVariant: Color,
-    val goldOnTopBar: Color,
+    val feature: Color,
+    val featureDeep: Color,
+    val onFeature: Color,
+    val onFeatureVariant: Color,
+    val goldOnFeature: Color,
     val goldRule: Color,
+    val card: Color,
+    val newTint: Color,
+    val isDark: Boolean,
 )
 
 internal val LightBrand = BrandColors(
-    topBar = TopBarLight,
-    topBarDeep = TopBarDeepLight,
-    onTopBar = OnTopBar,
-    onTopBarVariant = OnTopBarVariant,
-    goldOnTopBar = GoldOnTopBar,
+    feature = FeatureLight,
+    featureDeep = FeatureDeepLight,
+    onFeature = OnFeature,
+    onFeatureVariant = OnFeatureVariant,
+    goldOnFeature = GoldOnFeature,
     goldRule = GoldRuleLight,
+    card = CardLight,
+    newTint = NewTintLight,
+    isDark = false,
 )
 internal val DarkBrand = BrandColors(
-    topBar = TopBarDark,
-    topBarDeep = TopBarDeepDark,
-    onTopBar = OnTopBar,
-    onTopBarVariant = OnTopBarVariant,
-    goldOnTopBar = GoldOnTopBar,
+    feature = FeatureDark,
+    featureDeep = FeatureDeepDark,
+    onFeature = OnFeature,
+    onFeatureVariant = OnFeatureVariant,
+    goldOnFeature = GoldOnFeature,
     goldRule = GoldRuleDark,
+    card = CardDark,
+    newTint = NewTintDark,
+    isDark = true,
 )
 
 val LocalBrandColors = staticCompositionLocalOf { LightBrand }

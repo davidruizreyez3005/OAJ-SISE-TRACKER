@@ -1,35 +1,31 @@
 package mx.sisetracker.ui.searchacuerdos
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Clear
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.rememberVectorPainter
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -45,10 +41,12 @@ import mx.sisetracker.core.SiseDates
 import mx.sisetracker.data.db.AcuerdoSearchResult
 import mx.sisetracker.data.db.SnippetMarkers
 import mx.sisetracker.ui.components.BackButton
-import mx.sisetracker.ui.components.IconBadge
-import mx.sisetracker.ui.components.MessageCard
+import mx.sisetracker.ui.components.EmptyState
+import mx.sisetracker.ui.components.SearchField
+import mx.sisetracker.ui.components.SectionLabel
 import mx.sisetracker.ui.components.SiseCard
 import mx.sisetracker.ui.components.SiseTopAppBar
+import mx.sisetracker.ui.components.cardNameLines
 
 /** Full-text search over every saved résumé and síntesis. */
 @Composable
@@ -61,7 +59,12 @@ fun AcuerdoSearchScreen(
     val query by viewModel.query.collectAsStateWithLifecycle()
     val results by viewModel.results.collectAsStateWithLifecycle()
     val focus = remember { FocusRequester() }
-    LaunchedEffect(Unit) { focus.requestFocus() }
+    // Not when coming back from a result, or with the words already given.
+    var asked by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        if (!asked && query.isEmpty()) focus.requestFocus()
+        asked = true
+    }
 
     Scaffold(
         topBar = {
@@ -76,33 +79,29 @@ fun AcuerdoSearchScreen(
                 .padding(padding)
                 .fillMaxSize(),
         ) {
-            OutlinedTextField(
+            SearchField(
                 value = query,
                 onValueChange = viewModel::onQueryChange,
-                label = { Text(stringResource(R.string.acuerdo_search_field)) },
-                leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
-                trailingIcon = {
-                    if (query.isNotEmpty()) {
-                        IconButton(onClick = { viewModel.onQueryChange("") }) {
-                            Icon(Icons.Filled.Clear, contentDescription = stringResource(R.string.action_clear))
-                        }
-                    }
-                },
-                singleLine = true,
-                shape = MaterialTheme.shapes.medium,
+                label = stringResource(R.string.acuerdo_search_field),
                 modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 12.dp)
                     .focusRequester(focus),
             )
             val found = results
             when {
-                found == null -> Hint(stringResource(R.string.acuerdo_search_hint))
-                found.isEmpty() -> Hint(stringResource(R.string.acuerdo_search_empty))
+                found == null -> Hint(R.string.acuerdo_search_hint_title, R.string.acuerdo_search_hint)
+                found.isEmpty() -> Hint(R.string.acuerdo_search_empty, R.string.acuerdo_search_empty_body)
                 else -> LazyColumn(
+                    modifier = Modifier.imePadding(),
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    item(key = "count") {
+                        SectionLabel(
+                            pluralStringResource(R.plurals.acuerdo_search_count, found.size, found.size),
+                            modifier = Modifier.padding(horizontal = 4.dp),
+                        )
+                    }
                     items(found, key = { "${it.neun}/${it.orden}" }) { result ->
                         ResultCard(
                             result = result,
@@ -118,14 +117,11 @@ fun AcuerdoSearchScreen(
 }
 
 @Composable
-private fun Hint(text: String) {
-    MessageCard(
-        text = text,
-        icon = rememberVectorPainter(Icons.Filled.Search),
-        modifier = Modifier.padding(horizontal = 16.dp),
-    )
+private fun Hint(@StringRes title: Int, @StringRes body: Int) {
+    EmptyState(painterResource(R.drawable.ic_find_in_page), stringResource(title), body = stringResource(body))
 }
 
+/** The words found first, then which acuerdo they're from. */
 @Composable
 private fun ResultCard(
     result: AcuerdoSearchResult,
@@ -133,41 +129,37 @@ private fun ResultCard(
     onOpenCase: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val highlight = MaterialTheme.colorScheme.primary
-    val highlightBackground = MaterialTheme.colorScheme.tertiaryContainer
-    SiseCard(onClick = onOpenAcuerdo, modifier = modifier) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            IconBadge(painterResource(R.drawable.ic_description), size = 36.dp)
-            Column(
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 12.dp),
-            ) {
-                Text(
-                    stringResource(
-                        R.string.acuerdo_search_result,
-                        result.expediente,
-                        result.numero,
-                        result.fechaPublicacion?.let(SiseDates::formatSpan) ?: stringResource(R.string.acuerdo_sin_publicar),
-                    ),
-                    style = MaterialTheme.typography.labelLarge,
-                )
-                Text(
-                    result.organoName,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
+    val colors = MaterialTheme.colorScheme
+    val highlight = colors.onSecondaryContainer
+    val highlightBackground = colors.secondaryContainer
+    SiseCard(onClick = onOpenAcuerdo, contentPadding = 0.dp, modifier = modifier) {
+        Column(modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(
+                stringResource(
+                    R.string.acuerdo_search_result,
+                    result.expediente,
+                    result.numero,
+                    result.fechaPublicacion?.let(SiseDates::formatSpan) ?: stringResource(R.string.acuerdo_sin_publicar),
+                ),
+                style = MaterialTheme.typography.titleSmall,
+            )
+            Text(
+                remember(result.snippet, highlight, highlightBackground) {
+                    highlighted(result.snippet, highlight, highlightBackground)
+                },
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 4,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                result.organoName,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+                maxLines = cardNameLines(),
+                overflow = TextOverflow.Ellipsis,
+            )
         }
-        Text(
-            remember(result.snippet, highlight, highlightBackground) { highlighted(result.snippet, highlight, highlightBackground) },
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 4,
-            overflow = TextOverflow.Ellipsis,
-        )
-        TextButton(onClick = onOpenCase, contentPadding = PaddingValues(horizontal = 0.dp)) {
+        TextButton(onClick = onOpenCase, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)) {
             Text(stringResource(R.string.acuerdo_search_open_case))
         }
     }

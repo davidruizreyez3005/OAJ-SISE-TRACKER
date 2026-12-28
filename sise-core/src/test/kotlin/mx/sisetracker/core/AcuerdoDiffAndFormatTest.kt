@@ -53,4 +53,33 @@ class AcuerdoDiffAndFormatTest {
         assertFalse(SintesisFormat.isHeading(""))
         assertTrue(SintesisFormat.isHeading("  EXHORTOS. "))
     }
+
+    @Test
+    fun `a preview leaves out a first line that is only place and date`() {
+        val previews = page.acuerdos.associate { it.orden to SintesisFormat.preview(it.resumen) }
+
+        assertTrue(previews.getValue(38).startsWith("Tribunal colegiado acusa recibo"), previews.getValue(38))
+        assertTrue(previews.values.none { it.isBlank() })
+        // Every other line of the résumé is still there, in order.
+        page.acuerdos.forEach { acuerdo ->
+            val lines = acuerdo.resumen.lines().map { it.trim() }.filter { it.isNotEmpty() }
+            assertTrue(previews.getValue(acuerdo.orden) in listOf(lines, lines.drop(1)).map { it.joinToString("\n") })
+        }
+    }
+
+    @Test
+    fun `a preview keeps a text that only starts with a place and date`() {
+        val text = "Ciudad de México, uno de julio de dos mil veintiséis. Agréguese el oficio."
+        assertEquals(text, SintesisFormat.preview(text))
+        assertEquals("Ciudad de México, uno de julio de dos mil veintiséis.", SintesisFormat.preview("Ciudad de México, uno de julio de dos mil veintiséis."))
+    }
+
+    @Test
+    fun `a preview's title is its short first line`() {
+        val preview = SintesisFormat.preview(page.acuerdos.single { it.orden == 38 }.resumen)
+        assertEquals("Tribunal colegiado acusa recibo", preview.take(SintesisFormat.titleLength(preview)))
+        assertEquals(0, SintesisFormat.titleLength("Único. Se declara sin materia la suspensión definitiva solicitada."))
+        assertEquals(0, SintesisFormat.titleLength("Agréguese.\nNotifíquese."))
+        assertEquals(0, SintesisFormat.titleLength(""))
+    }
 }

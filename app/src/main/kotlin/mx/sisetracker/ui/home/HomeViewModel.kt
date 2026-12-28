@@ -6,6 +6,7 @@ import androidx.lifecycle.viewmodel.initializer
 import androidx.lifecycle.viewmodel.viewModelFactory
 import java.time.LocalDate
 import java.time.ZoneId
+import java.time.temporal.ChronoUnit
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -16,6 +17,7 @@ import kotlinx.coroutines.launch
 import mx.sisetracker.container
 import mx.sisetracker.core.Audiencia
 import mx.sisetracker.core.Audiencias
+import mx.sisetracker.core.CaseUrl
 import mx.sisetracker.core.Catalogo
 import mx.sisetracker.core.ExpedienteFormat
 import mx.sisetracker.core.ParseLocation
@@ -49,6 +51,9 @@ sealed interface HomeMessage {
     data object PendingNotFound : HomeMessage
 
     data class Failed(val error: PortalError, val location: ParseLocation? = null) : HomeMessage
+
+    /** An imported link was taken off the list; [HomeViewModel.onRestorePending] undoes it. */
+    data class PendingRemoved(val item: PendingItem) : HomeMessage
 }
 
 data class HomeUiState(
@@ -73,6 +78,8 @@ data class HomeUiState(
     /** The user's labels on saved cases, A–Z: filter chips. */
     val labels: List<String> = emptyList(),
     val labelFilter: String? = null,
+    /** The soonest hearing of any saved case within a week: the card at the top. */
+    val soonHearing: HomeCase? = null,
     val today: LocalDate = LocalDate.now(),
     val message: HomeMessage? = null,
     /** A case to navigate to (an imported one just loaded): consumed by the screen. */
@@ -80,6 +87,16 @@ data class HomeUiState(
 ) {
     /** Nothing saved or imported yet. */
     val isEmpty: Boolean get() = savedCount == 0 && pendingCount == 0
+
+    /** Whether a filter leaves some cases out, so the summary cards above the list are hidden. */
+    val isFiltering: Boolean get() = filter.isNotBlank() || newOnly || labelFilter != null
+
+    /** By recent activity, the cases with news go first, under their own heading. */
+    val withNews: List<HomeCase> get() = if (groupsNews) cases.filter { it.summary.unseenCount > 0 } else emptyList()
+
+    val rest: List<HomeCase> get() = if (groupsNews) cases.filter { it.summary.unseenCount == 0 } else cases
+
+    private val groupsNews: Boolean get() = sort == CaseSort.ACTIVITY && !newOnly
 }
 
 private data class Filters(
@@ -144,6 +161,9 @@ class HomeViewModel(
                 newOnly = filters.newOnly,
                 labels = labels,
                 labelFilter = label,
+                soonHearing = all
+                    .filter { case -> case.nextHearing?.let { ChronoUnit.DAYS.between(today, it.fecha) < SOON_DAYS } == true }
+                    .minWithOrNull(compareBy({ it.nextHearing?.fecha }, { it.nextHearing?.hora })),
                 today = today,
                 message = visit.message,
                 openCase = visit.openCase,
@@ -192,7 +212,16 @@ class HomeViewModel(
     }
 
     fun onRemovePending(item: PendingItem) {
-        viewModelScope.launch { cases.removePending(item.caseUrl) }
+        viewModelScope.launch {
+            cases.removePending(item.caseUrl)
+            visit.update { it.copy(message = HomeMessage.PendingRemoved(item)) }
+        }
+    }
+
+    /** "Deshacer": puts the link back, with no request. */
+    fun onRestorePending(item: PendingItem) {
+        val url = CaseUrl.parse(item.caseUrl) ?: return
+        viewModelScope.launch { cases.importLinks(listOf(url)) }
     }
 
     fun onMessageShown() {
@@ -222,6 +251,9 @@ class HomeViewModel(
     )
 
     companion object {
+        /** A hearing is "soon" within a week. */
+        const val SOON_DAYS = 7
+
         /** The summaries arrive by recent activity (see CaseDao): the other orders are applied here. */
         fun order(sort: CaseSort): Comparator<HomeCase> = when (sort) {
             CaseSort.ACTIVITY -> Comparator { _, _ -> 0 }

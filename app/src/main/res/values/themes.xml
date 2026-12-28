@@ -1,3 +1,8 @@
 <resources>
-    <style name="Theme.SiseTracker" parent="android:Theme.Material.Light.NoActionBar" />
+    <!-- The page colors of ui/theme/Color.kt, so the app doesn't flash white (or black) while it starts. -->
+    <color name="window_background">#F8F4EE</color>
+
+    <style name="Theme.SiseTracker" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/window_background</item>
+    </style>
 </resources>

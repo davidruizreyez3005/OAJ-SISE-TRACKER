@@ -2,42 +2,44 @@ package mx.sisetracker.ui.cases
 
 import android.content.ActivityNotFoundException
 import android.widget.Toast
+import androidx.annotation.DrawableRes
+import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.AssistChip
+import androidx.compose.material3.AssistChipDefaults
 import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -47,7 +49,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
@@ -57,11 +58,9 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -69,14 +68,20 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
-import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,12 +89,14 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import java.time.Instant
 import java.time.LocalDate
+import java.time.YearMonth
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.launch
 import mx.sisetracker.R
 import mx.sisetracker.core.Audiencia
 import mx.sisetracker.core.OrganoTitle
+import mx.sisetracker.core.SintesisFormat
 import mx.sisetracker.core.SiseDates
 import mx.sisetracker.data.db.AcuerdoEntity
 import mx.sisetracker.data.db.AsuntoRelacionadoEntity
@@ -101,19 +108,24 @@ import mx.sisetracker.data.download.DownloadState
 import mx.sisetracker.data.download.SavedFiles
 import mx.sisetracker.data.download.openIntent
 import mx.sisetracker.ui.components.BackButton
-import mx.sisetracker.ui.components.BrandHeader
-import mx.sisetracker.ui.components.HeaderChip
+import mx.sisetracker.ui.components.CollapsingHeader
+import mx.sisetracker.ui.components.DateColumn
+import mx.sisetracker.ui.components.EmptyState
 import mx.sisetracker.ui.components.IconBadge
 import mx.sisetracker.ui.components.InfoChip
 import mx.sisetracker.ui.components.MessageCard
 import mx.sisetracker.ui.components.MessageTone
 import mx.sisetracker.ui.components.NewBadge
+import mx.sisetracker.ui.components.SectionLabel
 import mx.sisetracker.ui.components.SiseCard
 import mx.sisetracker.ui.components.SiseMotion
+import mx.sisetracker.ui.components.SiseSheet
 import mx.sisetracker.ui.components.SiseTopAppBar
 import mx.sisetracker.ui.components.hearingLine
+import mx.sisetracker.ui.components.monthYear
 import mx.sisetracker.ui.components.openInBrowser
 import mx.sisetracker.ui.components.portalErrorText
+import mx.sisetracker.ui.components.rememberCollapsingHeaderState
 import mx.sisetracker.ui.components.rememberCopyPortalLink
 import mx.sisetracker.ui.theme.LocalBrandColors
 
@@ -128,10 +140,9 @@ fun CaseScreen(
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val snackbarHostState = remember { SnackbarHostState() }
-    val copyPortalLink = rememberCopyPortalLink(snackbarHostState)
+    val copyPortalLink = rememberCopyPortalLink()
     val context = LocalContext.current
-    val toolbarColor = LocalBrandColors.current.topBar.toArgb()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    val toolbarColor = LocalBrandColors.current.feature.toArgb()
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
     var editingNote by rememberSaveable { mutableStateOf(false) }
@@ -153,7 +164,6 @@ fun CaseScreen(
             SiseTopAppBar(
                 title = state.case?.expediente.orEmpty(),
                 navigationIcon = { BackButton(onBack) },
-                showRule = state.case == null,
                 actions = {
                     if (state.case != null) {
                         IconButton(onClick = viewModel::refresh, enabled = !state.refreshing) {
@@ -180,23 +190,8 @@ fun CaseScreen(
                                 },
                             )
                             DropdownMenuItem(
-                                text = { Text(stringResource(R.string.download_menu)) },
-                                leadingIcon = { Icon(painterResource(R.drawable.ic_download), contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    confirmDownload = true
-                                },
-                            )
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.case_note_menu)) },
-                                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    editingNote = true
-                                },
-                            )
-                            DropdownMenuItem(
                                 text = { Text(stringResource(R.string.case_delete)) },
+                                leadingIcon = { Icon(Icons.Filled.Delete, contentDescription = null) },
                                 onClick = {
                                     menuOpen = false
                                     confirmDelete = true
@@ -220,65 +215,68 @@ fun CaseScreen(
                 )
             }
         } else {
-            Column(
+            val header = rememberCollapsingHeaderState()
+            // Pull to refresh wraps everything, so the header opens before the pull starts.
+            PullToRefreshBox(
+                isRefreshing = state.refreshing,
+                onRefresh = viewModel::refresh,
                 modifier = Modifier
                     .padding(padding)
                     .fillMaxSize(),
             ) {
-                CaseHeader(case, state.note, state.nextHearing, state.today, onEditNote = { editingNote = true })
-                DownloadCard(
-                    state = state.download,
-                    onOpen = { files ->
-                        try {
-                            context.startActivity(files.openIntent(context))
-                        } catch (e: ActivityNotFoundException) {
-                            Toast.makeText(context, R.string.download_no_viewer, Toast.LENGTH_LONG).show()
-                        }
-                    },
-                    onCancel = viewModel::cancelDownload,
-                    onRetry = {
-                        viewModel.onDownloadDismissed()
-                        viewModel.startDownload()
-                    },
-                    onDismiss = viewModel::onDownloadDismissed,
-                )
-                val tabs = listOf(
-                    stringResource(R.string.case_tab_acuerdos, state.acuerdos.size),
-                    stringResource(R.string.case_tab_resoluciones, state.resoluciones.size),
-                    stringResource(R.string.case_tab_relacionados, state.relacionados.size),
-                    stringResource(R.string.case_tab_datos),
-                )
-                val pager = rememberPagerState(initialPage = tab) { tabs.size }
-                val scope = rememberCoroutineScope()
-                LaunchedEffect(pager.currentPage) { tab = pager.currentPage }
-                PrimaryScrollableTabRow(selectedTabIndex = pager.currentPage, edgePadding = 8.dp) {
-                    tabs.forEachIndexed { index, title ->
-                        Tab(
-                            selected = pager.currentPage == index,
-                            onClick = { scope.launch { pager.animateScrollToPage(index) } },
-                            text = { Text(title) },
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .nestedScroll(header.connection),
+                ) {
+                    CollapsingHeader(header) {
+                        CaseHeader(
+                            case = case,
+                            note = state.note,
+                            nextHearing = state.nextHearing,
+                            today = state.today,
+                            onEditNote = { editingNote = true },
+                            onDownload = { confirmDownload = true },
+                        )
+                        DownloadCard(
+                            state = state.download,
+                            onOpen = { files ->
+                                try {
+                                    context.startActivity(files.openIntent(context))
+                                } catch (e: ActivityNotFoundException) {
+                                    Toast.makeText(context, R.string.download_no_viewer, Toast.LENGTH_LONG).show()
+                                }
+                            },
+                            onCancel = viewModel::cancelDownload,
+                            onRetry = {
+                                viewModel.onDownloadDismissed()
+                                viewModel.startDownload()
+                            },
+                            onDismiss = viewModel::onDownloadDismissed,
                         )
                     }
-                }
-                PullToRefreshBox(
-                    isRefreshing = state.refreshing,
-                    onRefresh = viewModel::refresh,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .weight(1f),
-                ) {
+                    val pager = rememberPagerState { TAB_COUNT }
+                    CaseTabs(state, pager)
                     // Swipe between the tabs.
-                    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
-                        LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
-                            contentPadding = PaddingValues(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(if (page == 0) 0.dp else 10.dp),
-                        ) {
-                            when (page) {
-                                0 -> acuerdos(state.acuerdos, state.newOrdenes, onOpenAcuerdo)
-                                1 -> resoluciones(state.resoluciones) { url -> context.openInBrowser(url, toolbarColor) }
-                                2 -> relacionados(state.relacionados, state.savedNeuns, onSearchRelated, onOpenCase)
-                                else -> captura(state.captura, case.partyCount)
+                    HorizontalPager(
+                        state = pager,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f),
+                    ) { page ->
+                        if (page == 0) {
+                            AcuerdoList(state.acuerdos, state.newOrdenes, onOpenAcuerdo)
+                        } else {
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(10.dp),
+                            ) {
+                                when (page) {
+                                    1 -> resoluciones(state.resoluciones) { url -> context.openInBrowser(url, toolbarColor) }
+                                    2 -> relacionados(state.relacionados, state.savedNeuns, onSearchRelated, onOpenCase)
+                                    else -> captura(case, state.captura)
+                                }
                             }
                         }
                     }
@@ -290,10 +288,7 @@ fun CaseScreen(
     if (editingNote) {
         NoteSheet(
             note = state.note,
-            onSave = { label, note ->
-                editingNote = false
-                viewModel.saveNote(label, note)
-            },
+            onSave = viewModel::saveNote,
             onDismiss = { editingNote = false },
         )
     }
@@ -405,9 +400,9 @@ private fun DownloadCard(
 private val checkedFormat = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")
 
 /**
- * The guinda band under the bar: tipo de asunto, órgano, the next hearing,
- * the user's label, the case's numbers and when it was last checked, then
- * the user's note (tap to edit).
+ * What the case is, its next hearing, the user's label and note, and the two
+ * things to do with it. It scrolls away before the lists; the bar keeps the
+ * expediente. The case's own numbers are on the "Datos" tab.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -417,47 +412,103 @@ private fun CaseHeader(
     nextHearing: Audiencia?,
     today: LocalDate,
     onEditNote: () -> Unit,
+    onDownload: () -> Unit,
 ) {
-    val brand = LocalBrandColors.current
-    BrandHeader {
-        Text(case.tipoAsuntoName, style = MaterialTheme.typography.labelLarge, color = brand.goldOnTopBar)
-        Text(case.organoName, style = MaterialTheme.typography.titleMedium, color = brand.onTopBar)
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp),
-            modifier = Modifier.padding(top = 6.dp),
-        ) {
-            nextHearing?.let { HeaderChip(hearingLine(it, today), icon = painterResource(R.drawable.ic_event)) }
-            note?.label?.takeIf { it.isNotEmpty() }?.let { HeaderChip(it, icon = painterResource(R.drawable.ic_label)) }
-            HeaderChip(stringResource(R.string.case_neun, case.neun), icon = painterResource(R.drawable.ic_tag))
-            if (case.noControlOcc.isNotEmpty()) {
-                HeaderChip(stringResource(R.string.case_occ, case.noControlOcc))
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = Modifier.padding(start = 20.dp, end = 20.dp, bottom = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(case.tipoAsuntoName, style = MaterialTheme.typography.labelLarge, color = colors.secondary)
+            Text(case.organoName, style = MaterialTheme.typography.titleMedium)
+        }
+        nextHearing?.let { hearing ->
+            HeaderRow(painterResource(R.drawable.ic_event), colors.primary) {
+                Text(hearingLine(hearing, today), style = MaterialTheme.typography.titleSmall, color = colors.primary)
             }
-            val checked = Instant.ofEpochMilli(case.lastCheckedAt).atZone(ZoneId.systemDefault()).format(checkedFormat)
-            HeaderChip(stringResource(R.string.case_checked, checked), icon = painterResource(R.drawable.ic_schedule))
+        }
+        note?.label?.takeIf { it.isNotEmpty() }?.let { label ->
+            InfoChip(
+                label,
+                icon = painterResource(R.drawable.ic_label),
+                container = colors.secondaryContainer,
+                content = colors.onSecondaryContainer,
+            )
         }
         note?.note?.takeIf { it.isNotEmpty() }?.let { text ->
-            Row(
-                verticalAlignment = Alignment.Top,
+            Text(
+                text,
+                style = MaterialTheme.typography.bodyMedium,
+                color = colors.onSurfaceVariant,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
-                    .padding(top = 4.dp)
-                    .clickable(onClickLabel = stringResource(R.string.case_note_edit), onClick = onEditNote),
+                    .fillMaxWidth()
+                    .clip(MaterialTheme.shapes.small)
+                    .background(colors.surfaceContainer)
+                    .clickable(onClickLabel = stringResource(R.string.case_note_edit), onClick = onEditNote)
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+            )
+        }
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            AssistChip(
+                onClick = onEditNote,
+                label = { Text(stringResource(R.string.case_note_menu)) },
+                leadingIcon = { Icon(Icons.Filled.Edit, contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize)) },
+            )
+            AssistChip(
+                onClick = onDownload,
+                label = { Text(stringResource(R.string.case_download)) },
+                leadingIcon = {
+                    Icon(painterResource(R.drawable.ic_download), contentDescription = null, modifier = Modifier.size(AssistChipDefaults.IconSize))
+                },
+            )
+        }
+        val checked = Instant.ofEpochMilli(case.lastCheckedAt).atZone(ZoneId.systemDefault()).format(checkedFormat)
+        Text(stringResource(R.string.case_checked, checked), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun HeaderRow(icon: Painter, tint: Color, content: @Composable () -> Unit) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        Icon(icon, contentDescription = null, tint = tint, modifier = Modifier.size(20.dp))
+        content()
+    }
+}
+
+private const val TAB_COUNT = 4
+
+/** Names with their counts; they scroll when they don't fit. */
+@Composable
+private fun CaseTabs(state: CaseUiState, pager: PagerState) {
+    val scope = rememberCoroutineScope()
+    val titles = listOf(
+        stringResource(R.string.case_tab_acuerdos, state.acuerdos.size),
+        stringResource(R.string.case_tab_resoluciones, state.resoluciones.size),
+        stringResource(R.string.case_tab_relacionados, state.relacionados.size),
+        stringResource(R.string.case_tab_datos),
+    )
+    PrimaryScrollableTabRow(
+        selectedTabIndex = pager.currentPage,
+        edgePadding = 8.dp,
+        minTabWidth = 0.dp,
+        containerColor = MaterialTheme.colorScheme.background,
+        divider = { HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant) },
+    ) {
+        titles.forEachIndexed { index, title ->
+            val selected = pager.currentPage == index
+            Tab(
+                selected = selected,
+                onClick = { scope.launch { pager.animateScrollToPage(index) } },
+                unselectedContentColor = MaterialTheme.colorScheme.onSurfaceVariant,
             ) {
-                Icon(
-                    Icons.Filled.Edit,
-                    contentDescription = null,
-                    tint = brand.goldOnTopBar,
-                    modifier = Modifier
-                        .padding(top = 2.dp)
-                        .size(14.dp),
-                )
                 Text(
-                    text,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = brand.onTopBarVariant,
-                    maxLines = 3,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.padding(start = 6.dp),
+                    title,
+                    style = MaterialTheme.typography.labelLarge,
+                    maxLines = 1,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 14.dp),
                 )
             }
         }
@@ -468,13 +519,12 @@ private fun CaseHeader(
  * "Etiqueta y nota": the user's own words for the case, kept on the phone
  * only. A sheet, like the órgano picker, so a long note has room.
  */
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun NoteSheet(note: CaseNoteEntity?, onSave: (label: String, note: String) -> Unit, onDismiss: () -> Unit) {
     var label by rememberSaveable { mutableStateOf(note?.label.orEmpty()) }
     var text by rememberSaveable { mutableStateOf(note?.note.orEmpty()) }
     val sentences = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, autoCorrectEnabled = false)
-    ModalBottomSheet(onDismissRequest = onDismiss, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)) {
+    SiseSheet(onDismiss) { close ->
         Column(
             modifier = Modifier
                 .fillMaxWidth()
@@ -508,8 +558,13 @@ private fun NoteSheet(note: CaseNoteEntity?, onSave: (label: String, note: Strin
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Row(modifier = Modifier.align(Alignment.End), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                TextButton(onClick = onDismiss) { Text(stringResource(R.string.action_cancel)) }
-                Button(onClick = { onSave(label, text) }) { Text(stringResource(R.string.action_save)) }
+                TextButton(onClick = close) { Text(stringResource(R.string.action_cancel)) }
+                Button(
+                    onClick = {
+                        onSave(label, text)
+                        close()
+                    },
+                ) { Text(stringResource(R.string.action_save)) }
             }
         }
     }
@@ -518,117 +573,108 @@ private fun NoteSheet(note: CaseNoteEntity?, onSave: (label: String, note: Strin
 private const val MAX_LABEL_LENGTH = 40
 private const val MAX_NOTE_LENGTH = 2000
 
-private fun LazyListScope.emptyMessage(text: @Composable () -> String) {
-    item {
-        Text(
-            text(),
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(vertical = 24.dp),
-        )
-    }
+private fun LazyListScope.empty(@DrawableRes icon: Int, @StringRes title: Int, @StringRes body: Int) {
+    item(key = "empty") { EmptyState(painterResource(icon), stringResource(title), body = stringResource(body)) }
 }
 
-private fun LazyListScope.acuerdos(
-    acuerdos: List<AcuerdoEntity>,
-    newOrdenes: Set<Int>,
-    onOpen: (Int) -> Unit,
-) {
-    if (acuerdos.isEmpty()) emptyMessage { stringResource(R.string.case_no_acuerdos) }
-    itemsIndexed(acuerdos, key = { _, acuerdo -> acuerdo.orden }) { index, acuerdo ->
-        TimelineRow(
-            isNew = acuerdo.orden in newOrdenes,
-            isFirst = index == 0,
-            isLast = index == acuerdos.lastIndex,
-            modifier = Modifier.animateItem(),
-        ) {
-            AcuerdoCard(acuerdo, isNew = acuerdo.orden in newOrdenes, onClick = { onOpen(acuerdo.orden) })
-        }
-    }
-}
-
-/**
- * The acuerdos as a timeline, newest first: a rail with a dot per acuerdo,
- * gold for the new ones. The rail is drawn behind the row once it's laid
- * out, so the card keeps its natural height.
- */
+/** The acuerdos newest first, under a header per month that stays while its acuerdos scroll. */
 @Composable
-private fun TimelineRow(
-    isNew: Boolean,
-    isFirst: Boolean,
-    isLast: Boolean,
-    modifier: Modifier = Modifier,
-    content: @Composable () -> Unit,
-) {
-    val colors = MaterialTheme.colorScheme
-    val line = colors.outlineVariant
-    val ring = if (isNew) colors.tertiaryContainer else colors.primaryContainer
-    val dot = if (isNew) colors.tertiary else colors.primary
-    Row(
-        modifier = modifier.drawBehind {
-            val x = 14.dp.toPx()
-            val dotY = 26.dp.toPx()
-            val stroke = 2.dp.toPx()
-            if (!isFirst) drawLine(line, Offset(x, 0f), Offset(x, dotY), stroke)
-            if (!isLast) drawLine(line, Offset(x, dotY), Offset(x, size.height), stroke)
-            drawCircle(ring, radius = 7.dp.toPx(), center = Offset(x, dotY))
-            drawCircle(dot, radius = 4.dp.toPx(), center = Offset(x, dotY))
-        },
-    ) {
-        Spacer(Modifier.width(28.dp))
-        Box(
-            modifier = Modifier
-                .weight(1f)
-                .padding(start = 4.dp, bottom = 10.dp),
-        ) {
-            content()
-        }
-    }
-}
-
-@OptIn(ExperimentalLayoutApi::class)
-@Composable
-private fun AcuerdoCard(acuerdo: AcuerdoEntity, isNew: Boolean, onClick: () -> Unit) {
-    SiseCard(onClick = onClick, accent = if (isNew) MaterialTheme.colorScheme.tertiary else null) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                stringResource(R.string.acuerdo_numero, acuerdo.numero),
-                style = MaterialTheme.typography.titleMedium,
-                modifier = Modifier.weight(1f),
-            )
-            if (isNew) NewBadge(stringResource(R.string.new_badge))
-        }
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            InfoChip(
-                stringResource(R.string.acuerdo_chip_auto, SiseDates.formatSpan(acuerdo.fechaAuto)),
-                icon = painterResource(R.drawable.ic_event),
-            )
-            val publicacion = acuerdo.fechaPublicacion
-            if (publicacion != null) {
-                InfoChip(
-                    stringResource(R.string.acuerdo_chip_publicado, SiseDates.formatSpan(publicacion)),
-                    icon = painterResource(R.drawable.ic_event),
-                )
-            } else {
-                InfoChip(
-                    stringResource(R.string.acuerdo_chip_sin_publicar),
-                    container = MaterialTheme.colorScheme.tertiaryContainer,
-                    content = MaterialTheme.colorScheme.onTertiaryContainer,
+private fun AcuerdoList(acuerdos: List<AcuerdoEntity>, newOrdenes: Set<Int>, onOpen: (Int) -> Unit) {
+    val months = remember(acuerdos) { byMonth(acuerdos) }
+    LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        if (acuerdos.isEmpty()) empty(R.drawable.ic_description, R.string.case_no_acuerdos_title, R.string.case_no_acuerdos)
+        months.forEachIndexed { index, month ->
+            stickyHeader(key = "month:$index", contentType = "month") {
+                SectionLabel(
+                    monthYear(month.first().fechaAuto),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(MaterialTheme.colorScheme.background)
+                        .padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 6.dp),
                 )
             }
-            InfoChip(acuerdo.tipoCuaderno, icon = painterResource(R.drawable.ic_folder))
+            items(month, key = { it.orden }, contentType = { "acuerdo" }) { acuerdo ->
+                AcuerdoRow(
+                    acuerdo = acuerdo,
+                    isNew = acuerdo.orden in newOrdenes,
+                    onClick = { onOpen(acuerdo.orden) },
+                    modifier = Modifier.animateItem(),
+                )
+            }
         }
-        Text(
-            acuerdo.resumen,
-            style = MaterialTheme.typography.bodyMedium,
-            maxLines = 4,
-            overflow = TextOverflow.Ellipsis,
-        )
+    }
+}
+
+/** Runs of acuerdos whose auto is from the same month. The order stays the portal's, so a month may come up twice. */
+private fun byMonth(acuerdos: List<AcuerdoEntity>): List<List<AcuerdoEntity>> {
+    val runs = mutableListOf<MutableList<AcuerdoEntity>>()
+    for (acuerdo in acuerdos) {
+        val run = runs.lastOrNull()
+        if (run != null && YearMonth.from(run.last().fechaAuto) == YearMonth.from(acuerdo.fechaAuto)) {
+            run += acuerdo
+        } else {
+            runs += mutableListOf(acuerdo)
+        }
+    }
+    return runs
+}
+
+/** The résumé without its place and date, with its title, when it has one, in bold. */
+private fun acuerdoPreview(resumen: String): AnnotatedString = buildAnnotatedString {
+    val text = SintesisFormat.preview(resumen)
+    append(text)
+    addStyle(SpanStyle(fontWeight = FontWeight.SemiBold), 0, SintesisFormat.titleLength(text))
+}
+
+/** One acuerdo: its day, what it says, and where and when it was published. New ones are tinted gold. */
+@Composable
+private fun AcuerdoRow(acuerdo: AcuerdoEntity, isNew: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .background(if (isNew) LocalBrandColors.current.newTint else colors.background)
+            .clickable(onClick = onClick),
+    ) {
+        Row(modifier = Modifier.padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Top) {
+            DateColumn(acuerdo.fechaAuto)
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .padding(start = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp),
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        stringResource(R.string.acuerdo_numero, acuerdo.numero),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = colors.onSurfaceVariant,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (isNew) NewBadge(stringResource(R.string.new_badge))
+                }
+                Text(
+                    remember(acuerdo.resumen) { acuerdoPreview(acuerdo.resumen) },
+                    style = MaterialTheme.typography.bodyMedium,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val published = acuerdo.fechaPublicacion
+                    ?.let { stringResource(R.string.acuerdo_chip_publicado, SiseDates.formatSpan(it)) }
+                    ?: stringResource(R.string.acuerdo_chip_sin_publicar)
+                Text(
+                    listOf(acuerdo.tipoCuaderno, published).filter { it.isNotEmpty() }.joinToString(" · "),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = colors.onSurfaceVariant,
+                )
+            }
+        }
+        HorizontalDivider(modifier = Modifier.padding(start = 68.dp), color = colors.outlineVariant)
     }
 }
 
 private fun LazyListScope.resoluciones(resoluciones: List<ResolucionEntity>, onOpenFile: (String) -> Unit) {
-    if (resoluciones.isEmpty()) emptyMessage { stringResource(R.string.case_no_resoluciones) }
+    if (resoluciones.isEmpty()) empty(R.drawable.ic_gavel, R.string.case_no_resoluciones, R.string.case_no_resoluciones_body)
     items(resoluciones, key = { it.position }) { resolucion ->
         SiseCard(modifier = Modifier.animateItem()) {
             Row(verticalAlignment = Alignment.Top) {
@@ -663,7 +709,7 @@ private fun LazyListScope.relacionados(
     onSearch: (AsuntoRelacionadoEntity) -> Unit,
     onOpenCase: (String) -> Unit,
 ) {
-    if (relacionados.isEmpty()) emptyMessage { stringResource(R.string.case_no_relacionados) }
+    if (relacionados.isEmpty()) empty(R.drawable.ic_link, R.string.case_no_relacionados, R.string.case_no_relacionados_body)
     items(relacionados, key = { it.position }) { relacionado ->
         SiseCard(modifier = Modifier.animateItem()) {
             Row(verticalAlignment = Alignment.Top) {
@@ -706,22 +752,36 @@ private fun LazyListScope.relacionados(
     }
 }
 
-private fun LazyListScope.captura(entries: List<CapturaEntryEntity>, partyCount: Int) {
-    if (entries.isEmpty()) {
-        emptyMessage { stringResource(R.string.case_no_captura) }
-        return
+private fun LazyListScope.captura(case: CaseEntity, entries: List<CapturaEntryEntity>) {
+    item(key = "case") {
+        SiseCard {
+            DataPair(stringResource(R.string.pdf_neun), case.neun)
+            if (case.noControlOcc.isNotEmpty()) DataPair(stringResource(R.string.pdf_occ), case.noControlOcc)
+        }
     }
-    if (partyCount > 1) {
-        item {
-            Text(
-                stringResource(R.string.captura_parties, partyCount),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+    item(key = "captura") {
+        Column(modifier = Modifier.padding(start = 4.dp, end = 4.dp, top = 8.dp)) {
+            SectionLabel(stringResource(R.string.pdf_captura))
+            val note = when {
+                entries.isEmpty() -> stringResource(R.string.case_no_captura)
+                case.partyCount > 1 -> stringResource(R.string.captura_parties, case.partyCount)
+                else -> null
+            }
+            if (note != null) {
+                Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
         }
     }
     entries.groupBy { it.section }.forEach { (section, sectionEntries) ->
         item(key = "section:$section") { CapturaSection(section, sectionEntries) }
+    }
+}
+
+@Composable
+private fun DataPair(label: String, value: String) {
+    Column {
+        Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(value, style = MaterialTheme.typography.bodyMedium)
     }
 }
 
@@ -730,7 +790,7 @@ private fun LazyListScope.captura(entries: List<CapturaEntryEntity>, partyCount:
 private fun CapturaSection(title: String, entries: List<CapturaEntryEntity>) {
     var expanded by rememberSaveable(title) { mutableStateOf(false) }
     val rotation by animateFloatAsState(if (expanded) 180f else 0f, SiseMotion.spec(), label = "chevron")
-    SiseCard(contentPadding = 0.dp, modifier = Modifier.animateContentSize(SiseMotion.spec())) {
+    SiseCard(contentPadding = 0.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -757,14 +817,7 @@ private fun CapturaSection(title: String, entries: List<CapturaEntryEntity>) {
                 entries.groupBy { it.group }.values.forEachIndexed { index, record ->
                     if (index > 0) HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     record.forEach { entry ->
-                        Column {
-                            Text(
-                                entry.label,
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            Text(entry.value, style = MaterialTheme.typography.bodyMedium)
-                        }
+                        DataPair(entry.label, entry.value)
                     }
                 }
             }
