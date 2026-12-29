@@ -43,7 +43,7 @@ Never publish it anywhere else.
 
 - **Release build** (`assembleRelease`): the team's app, "Acuerdario"
   (`mx.sisetracker2`),
-  shrunk with R8 (about 2.5 MB). Its versionCode is the number of commits
+  shrunk with R8 (about 10 MB, mostly the PDF reader). Its versionCode is the number of commits
   (`git rev-list --count HEAD`), so each release installs over the previous
   one and keeps the saved cases.
 - **Debug build** (`assembleDebug`, also CI's artifact): a separate app,
