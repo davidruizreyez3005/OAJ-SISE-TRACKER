@@ -30,11 +30,13 @@ import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.AlertDialog
@@ -49,6 +51,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.PrimaryScrollableTabRow
 import androidx.compose.material3.Scaffold
@@ -105,7 +108,9 @@ import mx.sisetracker.data.db.AsuntoRelacionadoEntity
 import mx.sisetracker.data.db.CapturaEntryEntity
 import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.CaseNoteEntity
+import mx.sisetracker.data.db.OfficialAcuerdoEntity
 import mx.sisetracker.data.db.ResolucionEntity
+import mx.sisetracker.data.db.SentenciaEntity
 import mx.sisetracker.data.download.DownloadState
 import mx.sisetracker.data.download.SavedFiles
 import mx.sisetracker.data.download.openIntent
@@ -130,7 +135,9 @@ import mx.sisetracker.ui.components.portalErrorText
 import mx.sisetracker.ui.components.rememberCollapsingHeaderState
 import mx.sisetracker.ui.components.rememberCopyPortalLink
 import mx.sisetracker.ui.dates.DateSheet
+import mx.sisetracker.ui.sentencias.SentenciaHeading
 import mx.sisetracker.ui.theme.LocalBrandColors
+import mx.sisetracker.ui.theme.ReadingStyle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -139,6 +146,9 @@ fun CaseScreen(
     onOpenAcuerdo: (orden: Int) -> Unit,
     onSearchRelated: (AsuntoRelacionadoEntity) -> Unit,
     onOpenCase: (neun: String) -> Unit,
+    onOpenSentencia: (id: Long) -> Unit = {},
+    onSearchSentencias: () -> Unit = {},
+    onOfficialFile: () -> Unit = {},
     viewModel: CaseViewModel = viewModel(factory = CaseViewModel.Factory),
 ) {
     val state by viewModel.state.collectAsStateWithLifecycle()
@@ -308,7 +318,7 @@ fun CaseScreen(
                             .weight(1f),
                     ) { page ->
                         if (page == 0) {
-                            AcuerdoList(state.acuerdos, state.newOrdenes, onOpenAcuerdo)
+                            AcuerdoList(state.acuerdos, state.official, state.newOrdenes, onOpenAcuerdo)
                         } else if (page == DATES_TAB) {
                             CaseDatesTab(state, onAdd = { editingDate = 0 }, onEdit = { editingDate = it.id })
                         } else {
@@ -320,6 +330,7 @@ fun CaseScreen(
                                 when (page) {
                                     2 -> resoluciones(state.resoluciones) { url -> context.openInBrowser(url, toolbarColor) }
                                     3 -> relacionados(state.relacionados, state.savedNeuns, onSearchRelated, onOpenCase)
+                                    4 -> sentencias(state.sentencias, onOpenSentencia, onSearchSentencias)
                                     else -> captura(case, state.captura)
                                 }
                             }
@@ -381,6 +392,13 @@ fun CaseScreen(
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     Text(stringResource(R.string.download_body))
                     Text(stringResource(R.string.download_privacy), style = MaterialTheme.typography.bodySmall)
+                    Text(stringResource(R.string.download_official_body))
+                    OutlinedButton(
+                        onClick = {
+                            confirmDownload = false
+                            onOfficialFile()
+                        },
+                    ) { Text(stringResource(R.string.download_official)) }
                 }
             },
             confirmButton = {
@@ -567,7 +585,7 @@ private fun HeaderRow(icon: Painter, tint: Color, modifier: Modifier = Modifier,
     }
 }
 
-private const val TAB_COUNT = 5
+private const val TAB_COUNT = 6
 private const val DATES_TAB = 1
 
 /** Names with their counts; they scroll when they don't fit. */
@@ -579,6 +597,7 @@ private fun CaseTabs(state: CaseUiState, pager: PagerState) {
         stringResource(R.string.case_tab_fechas, state.dates.size),
         stringResource(R.string.case_tab_resoluciones, state.resoluciones.size),
         stringResource(R.string.case_tab_relacionados, state.relacionados.size),
+        stringResource(R.string.case_tab_sentencias, state.sentencias.size),
         stringResource(R.string.case_tab_datos),
     )
     PrimaryScrollableTabRow(
@@ -670,9 +689,37 @@ private fun LazyListScope.empty(@DrawableRes icon: Int, @StringRes title: Int, @
 
 /** The acuerdos newest first, under a header per month that stays while its acuerdos scroll. */
 @Composable
-private fun AcuerdoList(acuerdos: List<AcuerdoEntity>, newOrdenes: Set<Int>, onOpen: (Int) -> Unit) {
+private fun AcuerdoList(
+    acuerdos: List<AcuerdoEntity>,
+    official: List<OfficialAcuerdoEntity>,
+    newOrdenes: Set<Int>,
+    onOpen: (Int) -> Unit,
+) {
     val months = remember(acuerdos) { byMonth(acuerdos) }
+    var showOfficial by rememberSaveable { mutableStateOf(false) }
+    var reading by remember { mutableStateOf<OfficialAcuerdoEntity?>(null) }
+    reading?.let { OfficialAcuerdoSheet(it, onDismiss = { reading = null }) }
     LazyColumn(modifier = Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 24.dp)) {
+        if (official.isNotEmpty()) {
+            item(key = "official") {
+                OfficialHeader(official.size, expanded = showOfficial, onClick = { showOfficial = !showOfficial })
+            }
+            if (showOfficial) {
+                items(official, key = { "official:${it.position}" }, contentType = { "acuerdo" }) { acuerdo ->
+                    AcuerdoRow(
+                        fechaAuto = acuerdo.fechaAuto,
+                        // No month headers here, so the year goes in the title.
+                        title = stringResource(R.string.acuerdo_chip_auto, SiseDates.formatSpan(acuerdo.fechaAuto)),
+                        text = acuerdo.sintesis,
+                        fechaPublicacion = acuerdo.fechaPublicacion,
+                        tipoCuaderno = acuerdo.tipoCuaderno,
+                        isNew = false,
+                        onClick = { reading = acuerdo },
+                        modifier = Modifier.animateItem(),
+                    )
+                }
+            }
+        }
         if (acuerdos.isEmpty()) empty(R.drawable.ic_description, R.string.case_no_acuerdos_title, R.string.case_no_acuerdos)
         months.forEachIndexed { index, month ->
             stickyHeader(key = "month:$index", contentType = "month") {
@@ -686,12 +733,65 @@ private fun AcuerdoList(acuerdos: List<AcuerdoEntity>, newOrdenes: Set<Int>, onO
             }
             items(month, key = { it.orden }, contentType = { "acuerdo" }) { acuerdo ->
                 AcuerdoRow(
-                    acuerdo = acuerdo,
+                    fechaAuto = acuerdo.fechaAuto,
+                    title = stringResource(R.string.acuerdo_numero, acuerdo.numero),
+                    text = acuerdo.resumen,
+                    fechaPublicacion = acuerdo.fechaPublicacion,
+                    tipoCuaderno = acuerdo.tipoCuaderno,
                     isNew = acuerdo.orden in newOrdenes,
                     onClick = { onOpen(acuerdo.orden) },
                     modifier = Modifier.animateItem(),
                 )
             }
+        }
+    }
+}
+
+/** Unfolds the acuerdos the case page leaves out: easy to miss otherwise, so it's first. */
+@Composable
+private fun OfficialHeader(count: Int, expanded: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(LocalBrandColors.current.newTint)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 20.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(pluralStringResource(R.plurals.case_official_count, count, count), style = MaterialTheme.typography.titleSmall)
+            Text(stringResource(R.string.case_official_help), style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+        }
+        Icon(
+            if (expanded) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
+            contentDescription = stringResource(if (expanded) R.string.case_official_hide else R.string.case_official_show),
+        )
+    }
+}
+
+@Composable
+private fun OfficialAcuerdoSheet(acuerdo: OfficialAcuerdoEntity, onDismiss: () -> Unit) {
+    SiseSheet(onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .padding(start = 24.dp, end = 24.dp, bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(stringResource(R.string.acuerdo_chip_auto, SiseDates.formatSpan(acuerdo.fechaAuto)), style = MaterialTheme.typography.titleLarge)
+            Text(
+                listOfNotNull(
+                    acuerdo.tipoCuaderno,
+                    acuerdo.fechaPublicacion?.let { stringResource(R.string.acuerdo_chip_publicado, SiseDates.formatSpan(it)) },
+                    stringResource(R.string.case_official_tag),
+                ).joinToString(" · "),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            SelectionContainer { Text(acuerdo.sintesis, style = ReadingStyle) }
         }
     }
 }
@@ -719,7 +819,16 @@ private fun acuerdoPreview(resumen: String): AnnotatedString = buildAnnotatedStr
 
 /** One acuerdo: its day, what it says, and where and when it was published. New ones are tinted gold. */
 @Composable
-private fun AcuerdoRow(acuerdo: AcuerdoEntity, isNew: Boolean, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun AcuerdoRow(
+    fechaAuto: LocalDate,
+    title: String,
+    text: String,
+    fechaPublicacion: LocalDate?,
+    tipoCuaderno: String,
+    isNew: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val colors = MaterialTheme.colorScheme
     Column(
         modifier = modifier
@@ -728,7 +837,7 @@ private fun AcuerdoRow(acuerdo: AcuerdoEntity, isNew: Boolean, onClick: () -> Un
             .clickable(onClick = onClick),
     ) {
         Row(modifier = Modifier.padding(start = 12.dp, end = 20.dp, top = 12.dp, bottom = 12.dp), verticalAlignment = Alignment.Top) {
-            DateColumn(acuerdo.fechaAuto)
+            DateColumn(fechaAuto)
             Column(
                 modifier = Modifier
                     .weight(1f)
@@ -737,7 +846,7 @@ private fun AcuerdoRow(acuerdo: AcuerdoEntity, isNew: Boolean, onClick: () -> Un
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        stringResource(R.string.acuerdo_numero, acuerdo.numero),
+                        title,
                         style = MaterialTheme.typography.labelLarge,
                         color = colors.onSurfaceVariant,
                         modifier = Modifier.weight(1f),
@@ -745,16 +854,16 @@ private fun AcuerdoRow(acuerdo: AcuerdoEntity, isNew: Boolean, onClick: () -> Un
                     if (isNew) NewBadge(stringResource(R.string.new_badge))
                 }
                 Text(
-                    remember(acuerdo.resumen) { acuerdoPreview(acuerdo.resumen) },
+                    remember(text) { acuerdoPreview(text) },
                     style = MaterialTheme.typography.bodyMedium,
                     maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                 )
-                val published = acuerdo.fechaPublicacion
+                val published = fechaPublicacion
                     ?.let { stringResource(R.string.acuerdo_chip_publicado, SiseDates.formatSpan(it)) }
                     ?: stringResource(R.string.acuerdo_chip_sin_publicar)
                 Text(
-                    listOf(acuerdo.tipoCuaderno, published).filter { it.isNotEmpty() }.joinToString(" · "),
+                    listOf(tipoCuaderno, published).filter { it.isNotEmpty() }.joinToString(" · "),
                     style = MaterialTheme.typography.bodySmall,
                     color = colors.onSurfaceVariant,
                 )
@@ -790,6 +899,29 @@ private fun LazyListScope.resoluciones(resoluciones: List<ResolucionEntity>, onO
                     }
                 }
             }
+        }
+    }
+}
+
+/** The saved sentencias the user marked for this case, and the way to find more. */
+private fun LazyListScope.sentencias(sentencias: List<SentenciaEntity>, onOpen: (id: Long) -> Unit, onSearch: () -> Unit) {
+    if (sentencias.isEmpty()) {
+        item(key = "empty") {
+            EmptyState(
+                painterResource(R.drawable.ic_library_books),
+                stringResource(R.string.case_no_sentencias),
+                body = stringResource(R.string.case_no_sentencias_body),
+            ) { TextButton(onClick = onSearch) { Text(stringResource(R.string.sentencias_search_portal)) } }
+        }
+        return
+    }
+    items(sentencias, key = { it.id }) { sentencia ->
+        SiseCard(onClick = { onOpen(sentencia.id) }, modifier = Modifier.animateItem()) { SentenciaHeading(sentencia) }
+    }
+    item(key = "more") {
+        TextButton(onClick = onSearch) {
+            Icon(painterResource(R.drawable.ic_library_books), contentDescription = null, modifier = Modifier.size(18.dp))
+            Text(stringResource(R.string.sentencias_search_portal), modifier = Modifier.padding(start = 8.dp))
         }
     }
 }

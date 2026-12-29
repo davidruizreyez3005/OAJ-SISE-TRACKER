@@ -1,0 +1,172 @@
+{
+ "message": "HTTP_200_OK",
+ "success": true,
+ "data": {
+  "paginate": {
+   "size": 25,
+   "page": 1,
+   "total_hits": 1,
+   "total_pages": 1
+  },
+  "encabezados": [
+   {
+    "columnKey": "NumeroAlias",
+    "columnPrint": "No. Expediente",
+    "order": 1,
+    "type": "string",
+    "visible": true,
+    "sortable": true,
+    "filter": true
+   },
+   {
+    "columnKey": "DatosGenerales",
+    "columnPrint": "Datos generales",
+    "order": 2,
+    "type": "obj",
+    "visible": true,
+    "sortable": false,
+    "filter": false
+   },
+   {
+    "columnKey": "Documento",
+    "columnPrint": "Documento",
+    "order": 3,
+    "type": "string",
+    "visible": true,
+    "sortable": false,
+    "filter": false
+   },
+   {
+    "columnKey": "TipoAsunto",
+    "columnPrint": "Tipo de asunto",
+    "order": 4,
+    "type": "string",
+    "visible": true,
+    "sortable": true,
+    "filter": true
+   },
+   {
+    "columnKey": "OrganoTipo",
+    "columnPrint": "Tipo órgano",
+    "order": 5,
+    "type": "string",
+    "visible": true,
+    "sortable": true,
+    "filter": true
+   },
+   {
+    "columnKey": "CircuitoRegion",
+    "columnPrint": "Circuito",
+    "order": 6,
+    "type": "string",
+    "visible": true,
+    "sortable": true,
+    "filter": true
+   },
+   {
+    "columnKey": "EspecialidadOrgano",
+    "columnPrint": "Especialidad del órgano",
+    "order": 7,
+    "type": "string",
+    "visible": true,
+    "sortable": true,
+    "filter": true
+   },
+   {
+    "columnKey": "Materia",
+    "columnPrint": "Materia del asunto",
+    "order": 8,
+    "type": "string",
+    "visible": true,
+    "sortable": true,
+    "filter": true
+   },
+   {
+    "columnKey": "FechaDeLaSentencia",
+    "columnPrint": "Fecha de la sentencia",
+    "order": 9,
+    "type": "string",
+    "visible": true,
+    "sortable": false,
+    "filter": false
+   },
+   {
+    "columnKey": "Tema",
+    "columnPrint": "Tema",
+    "order": 10,
+    "type": "string",
+    "visible": true,
+    "sortable": false,
+    "filter": true
+   },
+   {
+    "columnKey": "Sintesis",
+    "columnPrint": "Síntesis",
+    "order": 11,
+    "type": "string",
+    "visible": true,
+    "sortable": false,
+    "filter": true
+   },
+   {
+    "columnKey": "AsuntoNeunId",
+    "columnPrint": "NEUN",
+    "order": 12,
+    "type": "string",
+    "visible": false,
+    "sortable": true,
+    "filter": false
+   },
+   {
+    "columnKey": "OrganoNombreOficial",
+    "columnPrint": "Nombre órgano",
+    "order": 13,
+    "type": "string",
+    "visible": false,
+    "sortable": true,
+    "filter": true
+   },
+   {
+    "columnKey": "SintesisOrden",
+    "columnPrint": "Sintesis orden",
+    "order": 14,
+    "type": "string",
+    "visible": false,
+    "sortable": false,
+    "filter": false
+   },
+   {
+    "columnKey": "NumeroOrden",
+    "columnPrint": "Numero orden",
+    "order": 15,
+    "type": "string",
+    "visible": false,
+    "sortable": false,
+    "filter": false
+   }
+  ],
+  "datosTabla": [
+   {
+    "NumeroAlias": "1183/2025",
+    "DatosGenerales": {
+     "NEUN": 40612904,
+     "NombreOrgano": "Juzgado Sexto de Distrito en Materia Penal en la Ciudad de México",
+     "Titular": "**** ***** ****** ** ******"
+    },
+    "Documento": 1,
+    "TipoAsunto": "Amparo Indirecto",
+    "OrganoTipo": "Juzgado de Distrito",
+    "CircuitoRegion": "PRIMER CIRCUITO",
+    "EspecialidadOrgano": "Penal",
+    "Materia": "Penal",
+    "FechaDeLaSentencia": "12-06-2026",
+    "Tema": "Se concede el amparo respecto del acuerdo que concede la extradición internacional del quejoso a los Estados Unidos de América.",
+    "Sintesis": "\nÚnico. La Justicia de la Unión ampara y protege al quejoso.\n",
+    "AsuntoNeunId": 40612904,
+    "OrganoNombreOficial": "Juzgado Sexto de Distrito en Materia Penal en la Ciudad de México",
+    "SintesisOrden": 32,
+    "NumeroOrden": 24
+   }
+  ]
+ }
+}

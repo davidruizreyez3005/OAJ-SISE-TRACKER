@@ -22,15 +22,25 @@ import java.time.LocalTime
         PendingCaseEntity::class,
         OwnDateEntity::class,
         ArchivedCaseEntity::class,
+        OfficialAcuerdoEntity::class,
+        SentenciaEntity::class,
+        SentenciaPageEntity::class,
+        SentenciaPageFtsEntity::class,
+        SentenciaPassageEntity::class,
+        SentenciaTagEntity::class,
+        SentenciaCaseEntity::class,
     ],
-    version = 4,
+    version = 5,
     // These only add tables, which Room migrates by itself: notes and imported
-    // links in version 3, the user's dates and archived cases in version 4.
-    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    // links in version 3, the user's dates and archived cases in version 4,
+    // sentencias and the official file's acuerdos in version 5.
+    autoMigrations = [AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4), AutoMigration(from = 4, to = 5)],
 )
 @TypeConverters(DateConverters::class)
 abstract class SiseDatabase : RoomDatabase() {
     abstract fun caseDao(): CaseDao
+
+    abstract fun sentenciaDao(): SentenciaDao
 
     companion object {
         const val NAME = "sise.db"

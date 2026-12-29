@@ -12,6 +12,12 @@ object Fixtures {
         return stream.use { it.readBytes().toString(Charsets.UTF_8) }
     }
 
+    fun bytes(name: String): ByteArray {
+        val stream = Fixtures::class.java.classLoader?.getResourceAsStream("fixtures/$name") ?: error("Missing fixture: $name")
+        return stream.use { it.readBytes() }
+    }
+
+    const val EXPORT_1183 = "buscador_exportar_1183-2025.xlsx"
     const val CASE_1183 = "vercaptura_1183-2025_amparo-indirecto.html"
     const val CASE_NOT_FOUND = "vercaptura_not-found_99999-2025.html"
     const val SEARCH_FORM_1183 = "expedienteytipo_result_1183-2025.html"

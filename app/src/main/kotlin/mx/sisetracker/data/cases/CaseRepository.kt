@@ -9,10 +9,12 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import mx.sisetracker.core.Acuerdo
 import mx.sisetracker.core.AcuerdoDiff
+import mx.sisetracker.core.AcuerdoOficial
 import mx.sisetracker.core.CapturaEntry
 import mx.sisetracker.core.CaseLookup
 import mx.sisetracker.core.CasePage
 import mx.sisetracker.core.CaseUrl
+import mx.sisetracker.core.ExpedienteOficial
 import mx.sisetracker.core.FtsQuery
 import mx.sisetracker.core.PageField
 import mx.sisetracker.core.PageSection
@@ -32,6 +34,7 @@ import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.CaseNoteEntity
 import mx.sisetracker.data.db.CaseSummary
 import mx.sisetracker.data.db.HearingEntry
+import mx.sisetracker.data.db.OfficialAcuerdoEntity
 import mx.sisetracker.data.db.OwnDateEntity
 import mx.sisetracker.data.db.PendingCaseEntity
 import mx.sisetracker.data.db.ResolucionEntity
@@ -47,6 +50,9 @@ sealed interface SaveResult {
 
     data object NotFound : SaveResult
 }
+
+/** What a case got from its official file: síntesis it was [filled] with, and acuerdos the case page doesn't list. */
+data class OfficialFileResult(val filled: Int = 0, val unlisted: Int = 0)
 
 sealed interface RefreshResult {
     /** The page was read; [newAcuerdos] are the ones published since the last check. */
@@ -267,6 +273,39 @@ class CaseRepository(
             }
         }
     }
+
+    /**
+     * Takes from a saved case's [official] file what the case page didn't
+     * give: the síntesis still missing, so they're never asked for one by
+     * one, and the acuerdos it doesn't list.
+     */
+    suspend fun useOfficialFile(neun: String, official: List<AcuerdoOficial>): OfficialFileResult = db.withTransaction {
+        // An empty list is a file that couldn't be read, not a case with none.
+        if (official.isEmpty() || dao.getCase(neun) == null) return@withTransaction OfficialFileResult()
+        val listed = dao.getAcuerdos(neun)
+        val filled = listed.filter { it.sintesis == null && Resumen.isTruncated(it.resumen) }.count { acuerdo ->
+            val sintesis = ExpedienteOficial.sintesisFor(acuerdo.fechaAuto, acuerdo.resumen, official)
+            if (sintesis != null) dao.setSintesis(neun, acuerdo.orden, sintesis)
+            sintesis != null
+        }
+        val unlisted = official.filterNot { row -> listed.any { ExpedienteOficial.isSame(row, it.fechaAuto, it.resumen) } }
+        dao.deleteOfficialAcuerdos(neun)
+        dao.insertOfficialAcuerdos(
+            unlisted.mapIndexed { index, row ->
+                OfficialAcuerdoEntity(neun, index, row.fechaAuto, row.fechaPublicacion, row.tipoCuaderno, row.sintesis)
+            },
+        )
+        OfficialFileResult(filled, unlisted.size)
+    }
+
+    /** The acuerdos only the official file has. One the page has listed since then is left out. */
+    fun observeOfficialAcuerdos(neun: String): Flow<List<OfficialAcuerdoEntity>> =
+        combine(dao.observeOfficialAcuerdos(neun), dao.observeAcuerdos(neun)) { official, listed ->
+            official.filterNot { row ->
+                val acuerdo = AcuerdoOficial(row.fechaAuto, row.fechaPublicacion, row.tipoCuaderno, row.sintesis)
+                listed.any { ExpedienteOficial.isSame(acuerdo, it.fechaAuto, it.resumen) }
+            }
+        }
 
     /**
      * An acuerdo's full síntesis: the stored one, the résumé itself when it

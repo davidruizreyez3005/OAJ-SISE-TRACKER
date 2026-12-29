@@ -1,0 +1,76 @@
+{
+ "message": "HTTP_200_OK",
+ "success": true,
+ "data": {
+  "detalle_esquema_encabezado": {
+   "AsuntoNeunId": 40612904,
+   "AsuntoExpediente": "1183/2025",
+   "NumeroOCC": "20255739005400076/2025",
+   "OrganoNombreOficial": "Juzgado Sexto de Distrito en Materia Penal en la Ciudad de México",
+   "TipoAsunto": "Amparo Indirecto"
+  },
+  "tabla": {
+   "encabezados": [
+    {
+     "columnKey": "Asunto",
+     "columnPrint": "Asunto (NEUN)",
+     "order": 1,
+     "type": "string",
+     "visible": true
+    },
+    {
+     "columnKey": "FechaIngreso",
+     "columnPrint": "Fecha Ingreso",
+     "order": 2,
+     "type": "string",
+     "visible": true
+    },
+    {
+     "columnKey": "Tema",
+     "columnPrint": "Tema",
+     "order": 3,
+     "type": "string",
+     "visible": true
+    },
+    {
+     "columnKey": "Archivo",
+     "columnPrint": "Archivo",
+     "order": 4,
+     "type": "obj",
+     "visible": false
+    },
+    {
+     "columnKey": "SintesisOrden",
+     "columnPrint": "Sintesis Orden",
+     "order": 5,
+     "type": "string",
+     "visible": false
+    },
+    {
+     "columnKey": "NumeroOrden",
+     "columnPrint": "Numero Orden",
+     "order": 6,
+     "type": "string",
+     "visible": false
+    }
+   ],
+   "datosTabla": [
+    {
+     "Asunto": 40612904,
+     "FechaIngreso": "12-06-2026",
+     "Tema": "Se concede el amparo respecto del acuerdo que concede la extradición internacional del quejoso a los Estados Unidos de América.",
+     "Archivo": 1,
+     "SintesisOrden": 32,
+     "NumeroOrden": 24
+    }
+   ]
+  },
+  "paginate": {
+   "size": 1,
+   "page": 1,
+   "total_hits": 1,
+   "total_pages": 1,
+   "next_page": 0
+  }
+ }
+}

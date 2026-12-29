@@ -2,7 +2,8 @@
 
 Android app that makes the federal judiciary's public SISE portal ("Acuerdos
 por expediente", www.dgej.cjf.gob.mx, now administered by the Órgano de
-Administración Judicial, OAJ) easier to use. It only uses the public portal.
+Administración Judicial, OAJ) easier to use, and keeps a library of sentencias
+from the official Buscador de Sentencias. It only uses the public portals.
 
 Milestones and acceptance criteria live in `docs/MILESTONES.md`. Work one
 milestone per PR.
@@ -40,6 +41,11 @@ milestone per PR.
    acuerdo with its full síntesis) plus its published sentencias.
 9. **Back up everything** to a file only the user's password opens, and
    restore it on another phone.
+10. **Research sentencias** (0.7.0). Search the official Buscador inside the
+    app, save the ones that help, search their whole text offline, mark
+    passages, and copy a quote with its citation. Attach them to cases.
+11. **Get the official file.** A saved case's "Exportar captura" (Excel) from
+    the Buscador, which also has acuerdos SISE doesn't show.
 
 ## Hard rules
 
@@ -81,6 +87,14 @@ milestone per PR.
      app's 2 s minimum (the user chose 2 s over 10 s, and any connection,
      including mobile data), and never fetches a page it already saved
      (see `CatalogCrawl`). Don't go below 2 s or extend it to cases.
+   - Buscador de Sentencias: the user searches, opens and exports by tapping
+     the official page's own buttons, which runs its own code in a WebView.
+     The app never calls its API, taps for the user, or uses the sign-in
+     credential the site ships encrypted in its files (it was issued to
+     their site). Its script reads only the answers named under "Buscador
+     de Sentencias" below, never headers, tokens or the sign-in's answer.
+     The app itself makes one request there: the document of the sentencia
+     the user chose to save.
    - The portal host has **no robots.txt** (`/robots.txt` is a 404, checked
      October 2026; an earlier version of this file wrongly said it
      disallowed crawling). The limits above are about server load and
@@ -103,6 +117,9 @@ milestone per PR.
      by the user in December 2026). A dialog says first that the files stay
      in Downloads, outside the app's lock, and may include names. The user's
      label, note and dates are never in them.
+   - The official Excel file is the same case, saved to the same folder with
+     the same warning first. A saved sentencia's document leaves only when
+     the user opens it in another app or copies a quote.
    - And in an encrypted backup the user makes (asked for by the user in
      December 2026), the only way notes, labels and dates leave the phone.
      Always encrypted with a password the user types: never write one
@@ -156,8 +173,8 @@ Builds (README "Releases"):
   `SISE_KEY_PASSWORD` (the same values as the GitHub secrets). Decode the
   first to a file outside the repo, point `SISE_KEYSTORE_PATH` at it, run
   `assembleRelease`, and check the signer with `apksigner verify
-  --print-certs`. Without them, say so and offer a debug APK only as "SISE
-  Tracker 2 (prueba)".
+  --print-certs`. Without them, say so and offer a debug APK only as
+  "Acuerdario (prueba)".
 
 ## Visual design
 
@@ -215,8 +232,8 @@ own documents. Error keeps the OAJ stylesheet's red `#B31217`.
 
 ### Navigation
 
-- `SiseNavHost` has a bottom bar with four tabs: **Expedientes** (badge with
-  the unseen acuerdos), **Agenda**, **Buscar** and **Ajustes**. Each keeps
+- `SiseNavHost` has a bottom bar with five tabs: **Expedientes** (badge with
+  the unseen acuerdos), **Agenda**, **Sentencias**, **Buscar** and **Ajustes**. Each keeps
   its state, back from any goes to Expedientes, and the bar slides away on
   pushed screens (case, acuerdo, acuerdo search, portal, and the search
   pre-filled from a related case, `SearchRoute`; the tab is
@@ -229,6 +246,16 @@ own documents. Error keeps the OAJ stylesheet's red `#B31217`.
 - **Agenda** (`AgendaScreen`): every coming date of every active case, by
   month: the hearings in the saved Captura and the user's own, with "+" to
   add one. No requests.
+- The bar's labels are 11 sp and stop growing at 108%: "Expedientes" gets
+  about 65 dp on a 360 dp phone (`MainBarTest`).
+- **Sentencias** (`ui/sentencias`): the library, one search box over the
+  citation, tags, notes and whole text (hits show their page and open
+  there), tag chips, and "Buscar en el portal" (`BuscadorScreen`). A
+  sentencia has "Ficha" (citation, tema, cases, tags, note, passages) and
+  "Texto" (page by page; tapping a paragraph copies it with its citation or
+  marks it). A case has its own "Sentencias" tab.
+- Acuerdos only the official file has are folded at the top of the case's
+  "Acuerdos" ("n acuerdos que el SISE no muestra").
 - **Case**: the header has the órgano, the next date, the label, the note
   and the actions; NEUN and OCC are on "Datos". "Fechas" has the portal's
   hearings and the user's dates (tap one to edit; past ones at the end).
@@ -268,7 +295,8 @@ own documents. Error keeps the OAJ stylesheet's red `#B31217`.
 - `:app`: Android, Kotlin, Jetpack Compose, Material 3, minSdk 26.
   - OkHttp for fetching. Send the WebView default User-Agent with
     ` SiseTracker/<versionName>` appended.
-  - Room for storage, with an FTS4 table over acuerdo résumé and síntesis text.
+  - Room for storage, with FTS4 tables over acuerdo résumé and síntesis text,
+    and over the sentencias' pages.
   - WorkManager for the daily check, and notifications for new acuerdos.
   - Native search screen with direct lookup, plus a WebView "Abrir en el
     portal" fallback (see "Search flow in the app").
@@ -374,6 +402,25 @@ As built (`data/db` and `data/catalog` in `:app`):
     daily check, the agenda, the reminders, the badge and Home's counts
     (`getActiveCases`, `observeDates`). They stay searchable and exported,
     can be refreshed by hand, and saving the case again reactivates it.
+- `sise.db` version 5 adds, by Room auto-migration:
+  - `sentencias` (data, note, document type and link), `sentencia_pages` (text
+    by page, with an FTS4 table like the acuerdos'), `sentencia_tags`,
+    `sentencia_passages` and `sentencia_cases`. Deleting a case keeps its
+    sentencias. Documents are files in the app's private storage
+    (`SentenciaFiles`).
+  - `acuerdos_oficiales` (neun, position): acuerdos only the official file
+    has, replaced on every export and hidden once the case page lists them.
+- `SentenciaDocument` reads the text on the phone: PDF with
+  `pdfbox-android`, .docx with `DocxText`. `SentenciaText` (`:sise-core`)
+  joins lines into paragraphs and drops repeated headers and page numbers.
+  A scan or a .doc is kept without text ("Sin texto para leer aquí").
+- `BuscadorWebView` keeps a stack of WebViews, because the site opens cases
+  and documents in new windows. `Buscador.SCRIPT` runs before the page's
+  code (`androidx.webkit` document start script) and posts answers to
+  `BuscadorSession`, only from the Buscador's origin. Google Analytics is
+  blocked there. A date is kept only when it's certain (the search row's, or
+  the captura's when the case has one resolución): a citation with another
+  sentencia's date would be worse than none.
 - `CaseDate` (`data/dates`) is one date from either source; `DateSources`
   merges a case's hearings and own dates. The app never computes a legal
   deadline: the user types the day (días inhábiles and how each notification
@@ -392,6 +439,9 @@ As built (`data/db` and `data/catalog` in `:app`):
     resources was made by 0.5.0, never regenerate it. Renaming an entity's
     field or removing an enum value breaks them; a new field needs a
     default. For anything else raise `BackupCrypto.VERSION` and read both.
+  - Version 2 (0.7.0) adds the sentencias with their documents. A backup
+    without sentencias is still written as version 1, so 0.5.0 and 0.6.0 open
+    it (they skip the official file's acuerdos).
   - "Último respaldo" is set once the file is saved or shared, not when
     it's made.
 - "Exportar la lista" writes `sise-expedientes-yyyyMMdd.txt` (a header
@@ -880,6 +930,39 @@ Gotchas for this grid:
 - The portal's anonymizer can mask more than names, e.g.
   `293********************` where a toca number appeared. Show the text
   as-is; never try to "fix" masked text.
+
+### Buscador de Sentencias (December 2026)
+
+`https://ejusticia.cjf.gob.mx/BuscadorSISE/#/BusqExpediente`: an Angular app
+over ~11.6 million sentencias, public, no login or captcha to search (its only
+captcha is on the suggestions form); `robots.txt` is a 404. It signs in to its
+API by itself, see hard rule 3. Known from the user's HAR recordings; the API
+host (`apisise.cjf.gob.mx`) resets connections from the cloud environment, so
+only an offline replay was tested.
+- Routes: `BusqExpediente`, `ResultBusq` and `Detalle/{NEUN}` (one case, with
+  the buttons "Sentencia" and "Exportar captura"). Results open a case with
+  `window.open` after a server answer, so the WebView needs
+  `javaScriptCanOpenWindowsAutomatically`.
+- Answers the script reads (fixtures `buscador_*`): `por-sentencia/buscar`
+  (rows with NEUN, órgano, tipo, materia, date `dd-MM-yyyy`, tema, síntesis,
+  SintesisOrden), `por-numero-expediente/registro-info` (header and
+  captura), `por-numero-expediente/lista-resoluciones`, the document's
+  `wsSentenceFinder/api/Sentencia`, and the exported file.
+- A document's answer has `sURLVesionPublica`, the public
+  `https://sise.cjf.gob.mx/SVP/word1.aspx` link the app already accepts, or
+  the file in base64. The link's `sec` can hold a person's name.
+- **"Exportar captura"** (`detalle-asunto/exportar`, `IdFormato` 3): a real
+  .xlsx with the sheets `registro_informacion` (every party's captura),
+  `sintesis_acuerdos` (newest first, each síntesis **whole**; no orden),
+  `listado_resoluciones` and `asuntos_relacionados`. Text cells are inline
+  strings. `ExpedienteOficial` reads the acuerdos and matches them to the
+  case page's by auto date and résumé, only when one fits.
+- **SISE's case page doesn't list every acuerdo.** For 1183/2025 it has 28 and
+  the official file 34: the other 6, all "Citatorio" to a defender (December
+  2025 to March 2026), never appear there. So the daily check can't
+  announce acuerdos like those; exporting the official file shows them.
+- Sentencias of Tribunales Laborales have cleartext `http` links on another
+  host: they can't be saved, and open in the browser.
 
 ### When the portal is overloaded
 

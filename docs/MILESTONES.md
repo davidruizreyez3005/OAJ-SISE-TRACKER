@@ -118,3 +118,18 @@ In :sise-core implement:
 - Gradle release signing config that reads the keystore path, passwords and alias from environment variables, and falls back to unsigned when they're absent. Put a proposed .github/workflows/release.yml in the PR description (don't create it under .github/workflows). It should run on tags v*, decode a base64 keystore from secrets, build assembleRelease, and attach the APK to a GitHub Release. Document the keystore and secrets setup in README.md.
 - Unit tests for the new-acuerdo diffing.
 ```
+
+---
+
+## 8. Sentencias and the official expediente (0.7.0)
+
+Asked for by the user in December 2026: search sentencias to help build cases,
+and download the official "expediente completo".
+
+- [x] **Sentencias** tab: the official Buscador opens inside the app; a sentencia opened there can be saved with its document and data.
+- [x] Full-text search over every saved sentencia, offline, with the page of each hit.
+- [x] Tags, a note, marked passages with a comment, links to saved cases.
+- [x] Copy a passage with its citation (órgano, asunto, date, page of the public version).
+- [x] The case's official Excel file ("Exportar captura"): saved to Downloads, fills missing síntesis, and shows the acuerdos SISE doesn't list.
+- [x] Encrypted backup version 2 with the library; version 1 files still open.
+- [ ] First try on a real phone: the Buscador's API can't be reached from the cloud environment, so it was only replayed offline.

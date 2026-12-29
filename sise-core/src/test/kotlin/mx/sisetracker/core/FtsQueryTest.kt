@@ -32,4 +32,16 @@ class FtsQueryTest {
     fun `repeated words count once`() {
         assertEquals("\"plazo*\"", FtsQuery.from("plazo plazo"))
     }
+
+    @Test
+    fun `what the search finds is what gets marked`() {
+        val words = SearchText.words("extradicion, motiv a")
+        assertEquals(listOf("extradicion", "motiv"), words)
+        val text = "La Extradición exige motivación; no inmotivada."
+        assertEquals(listOf("Extradición", "motiv"), SearchText.ranges(text, words).map(text::substring))
+        // With the accent as a character of its own, the whole word is marked.
+        val decomposed = "extradicio\u0301n"
+        assertEquals(listOf(decomposed), SearchText.ranges(decomposed, words).map(decomposed::substring))
+        assertEquals(emptyList<IntRange>(), SearchText.ranges(text, emptyList()))
+    }
 }

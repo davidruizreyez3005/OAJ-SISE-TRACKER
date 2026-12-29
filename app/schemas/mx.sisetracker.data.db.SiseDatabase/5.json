@@ -1,0 +1,1062 @@
+{
+  "formatVersion": 1,
+  "database": {
+    "version": 5,
+    "identityHash": "0517ff4da8074fcc4aa35945536430b7",
+    "entities": [
+      {
+        "tableName": "cases",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`neun` TEXT NOT NULL, `organismoId` TEXT NOT NULL, `tipoAsuntoId` TEXT NOT NULL, `tipoProcedimiento` TEXT NOT NULL, `expediente` TEXT NOT NULL, `organoName` TEXT NOT NULL, `tipoAsuntoName` TEXT NOT NULL, `noControlOcc` TEXT NOT NULL, `partyCount` INTEGER NOT NULL, `caseUrl` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, `lastCheckedAt` INTEGER NOT NULL, PRIMARY KEY(`neun`))",
+        "fields": [
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "organismoId",
+            "columnName": "organismoId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tipoAsuntoId",
+            "columnName": "tipoAsuntoId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tipoProcedimiento",
+            "columnName": "tipoProcedimiento",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expediente",
+            "columnName": "expediente",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "organoName",
+            "columnName": "organoName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tipoAsuntoName",
+            "columnName": "tipoAsuntoName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "noControlOcc",
+            "columnName": "noControlOcc",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "partyCount",
+            "columnName": "partyCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "caseUrl",
+            "columnName": "caseUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "addedAt",
+            "columnName": "addedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "lastCheckedAt",
+            "columnName": "lastCheckedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "neun"
+          ]
+        }
+      },
+      {
+        "tableName": "acuerdos",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`neun` TEXT NOT NULL, `orden` INTEGER NOT NULL, `numero` TEXT NOT NULL, `fechaAuto` INTEGER NOT NULL, `fechaPublicacion` INTEGER, `tipoCuaderno` TEXT NOT NULL, `resumen` TEXT NOT NULL, `sintesis` TEXT, `verAcuerdoUrl` TEXT NOT NULL, `firstSeenAt` INTEGER NOT NULL, `seen` INTEGER NOT NULL, PRIMARY KEY(`neun`, `orden`), FOREIGN KEY(`neun`) REFERENCES `cases`(`neun`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "orden",
+            "columnName": "orden",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "numero",
+            "columnName": "numero",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaAuto",
+            "columnName": "fechaAuto",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaPublicacion",
+            "columnName": "fechaPublicacion",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tipoCuaderno",
+            "columnName": "tipoCuaderno",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "resumen",
+            "columnName": "resumen",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sintesis",
+            "columnName": "sintesis",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "verAcuerdoUrl",
+            "columnName": "verAcuerdoUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "firstSeenAt",
+            "columnName": "firstSeenAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "seen",
+            "columnName": "seen",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "neun",
+            "orden"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "cases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "neun"
+            ],
+            "referencedColumns": [
+              "neun"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "acuerdos_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`resumen` TEXT NOT NULL, `sintesis` TEXT, tokenize=unicode61 `remove_diacritics=1`, content=`acuerdos`)",
+        "fields": [
+          {
+            "fieldPath": "resumen",
+            "columnName": "resumen",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sintesis",
+            "columnName": "sintesis",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": []
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "unicode61",
+          "tokenizerArgs": [
+            "remove_diacritics=1"
+          ],
+          "contentTable": "acuerdos",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_acuerdos_fts_BEFORE_UPDATE BEFORE UPDATE ON `acuerdos` BEGIN DELETE FROM `acuerdos_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_acuerdos_fts_BEFORE_DELETE BEFORE DELETE ON `acuerdos` BEGIN DELETE FROM `acuerdos_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_acuerdos_fts_AFTER_UPDATE AFTER UPDATE ON `acuerdos` BEGIN INSERT INTO `acuerdos_fts`(`docid`, `resumen`, `sintesis`) VALUES (NEW.`rowid`, NEW.`resumen`, NEW.`sintesis`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_acuerdos_fts_AFTER_INSERT AFTER INSERT ON `acuerdos` BEGIN INSERT INTO `acuerdos_fts`(`docid`, `resumen`, `sintesis`) VALUES (NEW.`rowid`, NEW.`resumen`, NEW.`sintesis`); END"
+        ]
+      },
+      {
+        "tableName": "resoluciones",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`neun` TEXT NOT NULL, `position` INTEGER NOT NULL, `asuntoNeun` TEXT NOT NULL, `fechaIngreso` INTEGER NOT NULL, `tema` TEXT NOT NULL, `archivoUrl` TEXT, PRIMARY KEY(`neun`, `position`), FOREIGN KEY(`neun`) REFERENCES `cases`(`neun`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "asuntoNeun",
+            "columnName": "asuntoNeun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaIngreso",
+            "columnName": "fechaIngreso",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tema",
+            "columnName": "tema",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archivoUrl",
+            "columnName": "archivoUrl",
+            "affinity": "TEXT"
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "neun",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "cases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "neun"
+            ],
+            "referencedColumns": [
+              "neun"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "asuntos_relacionados",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`neun` TEXT NOT NULL, `position` INTEGER NOT NULL, `relatedNeun` TEXT NOT NULL, `expediente` TEXT NOT NULL, `organo` TEXT NOT NULL, `fechaRelacion` INTEGER NOT NULL, PRIMARY KEY(`neun`, `position`), FOREIGN KEY(`neun`) REFERENCES `cases`(`neun`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "relatedNeun",
+            "columnName": "relatedNeun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expediente",
+            "columnName": "expediente",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "organo",
+            "columnName": "organo",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaRelacion",
+            "columnName": "fechaRelacion",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "neun",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "cases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "neun"
+            ],
+            "referencedColumns": [
+              "neun"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "captura",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`neun` TEXT NOT NULL, `position` INTEGER NOT NULL, `section` TEXT NOT NULL, `group_index` INTEGER NOT NULL, `label` TEXT NOT NULL, `value` TEXT NOT NULL, PRIMARY KEY(`neun`, `position`), FOREIGN KEY(`neun`) REFERENCES `cases`(`neun`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "section",
+            "columnName": "section",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "group",
+            "columnName": "group_index",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "value",
+            "columnName": "value",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "neun",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "cases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "neun"
+            ],
+            "referencedColumns": [
+              "neun"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "case_notes",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`neun` TEXT NOT NULL, `label` TEXT NOT NULL, `note` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, PRIMARY KEY(`neun`), FOREIGN KEY(`neun`) REFERENCES `cases`(`neun`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "label",
+            "columnName": "label",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "neun"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "cases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "neun"
+            ],
+            "referencedColumns": [
+              "neun"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "pending_cases",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`caseUrl` TEXT NOT NULL, `organismoId` TEXT NOT NULL, `tipoAsuntoId` TEXT NOT NULL, `expediente` TEXT NOT NULL, `addedAt` INTEGER NOT NULL, `notFound` INTEGER NOT NULL, PRIMARY KEY(`caseUrl`))",
+        "fields": [
+          {
+            "fieldPath": "caseUrl",
+            "columnName": "caseUrl",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "organismoId",
+            "columnName": "organismoId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tipoAsuntoId",
+            "columnName": "tipoAsuntoId",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "expediente",
+            "columnName": "expediente",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "addedAt",
+            "columnName": "addedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "notFound",
+            "columnName": "notFound",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "caseUrl"
+          ]
+        }
+      },
+      {
+        "tableName": "case_dates",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `neun` TEXT NOT NULL, `type` TEXT NOT NULL, `fecha` INTEGER NOT NULL, `hora` INTEGER, `description` TEXT NOT NULL, `remindDaysBefore` INTEGER, `updatedAt` INTEGER NOT NULL, FOREIGN KEY(`neun`) REFERENCES `cases`(`neun`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "type",
+            "columnName": "type",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fecha",
+            "columnName": "fecha",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "hora",
+            "columnName": "hora",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "description",
+            "columnName": "description",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "remindDaysBefore",
+            "columnName": "remindDaysBefore",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "updatedAt",
+            "columnName": "updatedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_case_dates_neun",
+            "unique": false,
+            "columnNames": [
+              "neun"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_case_dates_neun` ON `${TABLE_NAME}` (`neun`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "cases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "neun"
+            ],
+            "referencedColumns": [
+              "neun"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "archived_cases",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`neun` TEXT NOT NULL, `archivedAt` INTEGER NOT NULL, PRIMARY KEY(`neun`), FOREIGN KEY(`neun`) REFERENCES `cases`(`neun`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "archivedAt",
+            "columnName": "archivedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "neun"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "cases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "neun"
+            ],
+            "referencedColumns": [
+              "neun"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "acuerdos_oficiales",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`neun` TEXT NOT NULL, `position` INTEGER NOT NULL, `fechaAuto` INTEGER NOT NULL, `fechaPublicacion` INTEGER, `tipoCuaderno` TEXT NOT NULL, `sintesis` TEXT NOT NULL, PRIMARY KEY(`neun`, `position`), FOREIGN KEY(`neun`) REFERENCES `cases`(`neun`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "position",
+            "columnName": "position",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaAuto",
+            "columnName": "fechaAuto",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fechaPublicacion",
+            "columnName": "fechaPublicacion",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tipoCuaderno",
+            "columnName": "tipoCuaderno",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sintesis",
+            "columnName": "sintesis",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "neun",
+            "position"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "cases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "neun"
+            ],
+            "referencedColumns": [
+              "neun"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sentencias",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `neun` TEXT NOT NULL, `sintesisOrden` INTEGER, `expediente` TEXT NOT NULL, `organoName` TEXT NOT NULL, `tipoAsunto` TEXT NOT NULL, `materia` TEXT NOT NULL, `circuito` TEXT NOT NULL, `fecha` INTEGER, `tema` TEXT NOT NULL, `sintesis` TEXT NOT NULL, `documentUrl` TEXT, `documentType` TEXT NOT NULL, `pageCount` INTEGER NOT NULL, `note` TEXT NOT NULL, `savedAt` INTEGER NOT NULL)",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sintesisOrden",
+            "columnName": "sintesisOrden",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "expediente",
+            "columnName": "expediente",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "organoName",
+            "columnName": "organoName",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tipoAsunto",
+            "columnName": "tipoAsunto",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "materia",
+            "columnName": "materia",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "circuito",
+            "columnName": "circuito",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "fecha",
+            "columnName": "fecha",
+            "affinity": "INTEGER"
+          },
+          {
+            "fieldPath": "tema",
+            "columnName": "tema",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sintesis",
+            "columnName": "sintesis",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "documentUrl",
+            "columnName": "documentUrl",
+            "affinity": "TEXT"
+          },
+          {
+            "fieldPath": "documentType",
+            "columnName": "documentType",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "pageCount",
+            "columnName": "pageCount",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "note",
+            "columnName": "note",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "savedAt",
+            "columnName": "savedAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sentencias_documentUrl",
+            "unique": true,
+            "columnNames": [
+              "documentUrl"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_sentencias_documentUrl` ON `${TABLE_NAME}` (`documentUrl`)"
+          }
+        ]
+      },
+      {
+        "tableName": "sentencia_pages",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sentenciaId` INTEGER NOT NULL, `page` INTEGER NOT NULL, `text` TEXT NOT NULL, PRIMARY KEY(`sentenciaId`, `page`), FOREIGN KEY(`sentenciaId`) REFERENCES `sentencias`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "sentenciaId",
+            "columnName": "sentenciaId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "page",
+            "columnName": "page",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sentenciaId",
+            "page"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "sentencias",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sentenciaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sentencia_pages_fts",
+        "createSql": "CREATE VIRTUAL TABLE IF NOT EXISTS `${TABLE_NAME}` USING FTS4(`text` TEXT NOT NULL, tokenize=unicode61 `remove_diacritics=1`, content=`sentencia_pages`)",
+        "fields": [
+          {
+            "fieldPath": "text",
+            "columnName": "text",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": []
+        },
+        "ftsVersion": "FTS4",
+        "ftsOptions": {
+          "tokenizer": "unicode61",
+          "tokenizerArgs": [
+            "remove_diacritics=1"
+          ],
+          "contentTable": "sentencia_pages",
+          "languageIdColumnName": "",
+          "matchInfo": "FTS4",
+          "notIndexedColumns": [],
+          "prefixSizes": [],
+          "preferredOrder": "ASC"
+        },
+        "contentSyncTriggers": [
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_sentencia_pages_fts_BEFORE_UPDATE BEFORE UPDATE ON `sentencia_pages` BEGIN DELETE FROM `sentencia_pages_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_sentencia_pages_fts_BEFORE_DELETE BEFORE DELETE ON `sentencia_pages` BEGIN DELETE FROM `sentencia_pages_fts` WHERE `docid`=OLD.`rowid`; END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_sentencia_pages_fts_AFTER_UPDATE AFTER UPDATE ON `sentencia_pages` BEGIN INSERT INTO `sentencia_pages_fts`(`docid`, `text`) VALUES (NEW.`rowid`, NEW.`text`); END",
+          "CREATE TRIGGER IF NOT EXISTS room_fts_content_sync_sentencia_pages_fts_AFTER_INSERT AFTER INSERT ON `sentencia_pages` BEGIN INSERT INTO `sentencia_pages_fts`(`docid`, `text`) VALUES (NEW.`rowid`, NEW.`text`); END"
+        ]
+      },
+      {
+        "tableName": "sentencia_passages",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sentenciaId` INTEGER NOT NULL, `page` INTEGER NOT NULL, `paragraph` INTEGER NOT NULL, `quote` TEXT NOT NULL, `comment` TEXT NOT NULL, `createdAt` INTEGER NOT NULL, FOREIGN KEY(`sentenciaId`) REFERENCES `sentencias`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "id",
+            "columnName": "id",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "sentenciaId",
+            "columnName": "sentenciaId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "page",
+            "columnName": "page",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "paragraph",
+            "columnName": "paragraph",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "quote",
+            "columnName": "quote",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "comment",
+            "columnName": "comment",
+            "affinity": "TEXT",
+            "notNull": true
+          },
+          {
+            "fieldPath": "createdAt",
+            "columnName": "createdAt",
+            "affinity": "INTEGER",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": true,
+          "columnNames": [
+            "id"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sentencia_passages_sentenciaId_page_paragraph",
+            "unique": true,
+            "columnNames": [
+              "sentenciaId",
+              "page",
+              "paragraph"
+            ],
+            "orders": [],
+            "createSql": "CREATE UNIQUE INDEX IF NOT EXISTS `index_sentencia_passages_sentenciaId_page_paragraph` ON `${TABLE_NAME}` (`sentenciaId`, `page`, `paragraph`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sentencias",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sentenciaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sentencia_tags",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sentenciaId` INTEGER NOT NULL, `tag` TEXT NOT NULL, PRIMARY KEY(`sentenciaId`, `tag`), FOREIGN KEY(`sentenciaId`) REFERENCES `sentencias`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "sentenciaId",
+            "columnName": "sentenciaId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "tag",
+            "columnName": "tag",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sentenciaId",
+            "tag"
+          ]
+        },
+        "foreignKeys": [
+          {
+            "table": "sentencias",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sentenciaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          }
+        ]
+      },
+      {
+        "tableName": "sentencia_cases",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`sentenciaId` INTEGER NOT NULL, `neun` TEXT NOT NULL, PRIMARY KEY(`sentenciaId`, `neun`), FOREIGN KEY(`sentenciaId`) REFERENCES `sentencias`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE , FOREIGN KEY(`neun`) REFERENCES `cases`(`neun`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "fields": [
+          {
+            "fieldPath": "sentenciaId",
+            "columnName": "sentenciaId",
+            "affinity": "INTEGER",
+            "notNull": true
+          },
+          {
+            "fieldPath": "neun",
+            "columnName": "neun",
+            "affinity": "TEXT",
+            "notNull": true
+          }
+        ],
+        "primaryKey": {
+          "autoGenerate": false,
+          "columnNames": [
+            "sentenciaId",
+            "neun"
+          ]
+        },
+        "indices": [
+          {
+            "name": "index_sentencia_cases_neun",
+            "unique": false,
+            "columnNames": [
+              "neun"
+            ],
+            "orders": [],
+            "createSql": "CREATE INDEX IF NOT EXISTS `index_sentencia_cases_neun` ON `${TABLE_NAME}` (`neun`)"
+          }
+        ],
+        "foreignKeys": [
+          {
+            "table": "sentencias",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "sentenciaId"
+            ],
+            "referencedColumns": [
+              "id"
+            ]
+          },
+          {
+            "table": "cases",
+            "onDelete": "CASCADE",
+            "onUpdate": "NO ACTION",
+            "columns": [
+              "neun"
+            ],
+            "referencedColumns": [
+              "neun"
+            ]
+          }
+        ]
+      }
+    ],
+    "setupQueries": [
+      "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '0517ff4da8074fcc4aa35945536430b7')"
+    ]
+  }
+}

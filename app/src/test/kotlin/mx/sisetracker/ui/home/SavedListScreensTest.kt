@@ -43,6 +43,7 @@ import mx.sisetracker.data.download.DownloadProgress
 import mx.sisetracker.data.download.DownloadState
 import mx.sisetracker.data.download.SavedFiles
 import mx.sisetracker.data.lookup.LookupRepository
+import mx.sisetracker.data.sentencias.SentenciaFiles
 import mx.sisetracker.data.settings.CaseSort
 import mx.sisetracker.data.settings.CheckReport
 import mx.sisetracker.data.settings.SettingsStore
@@ -306,7 +307,7 @@ class SavedListScreensTest {
             CatalogCrawlScheduler { WorkManager.getInstance(context) },
             DownloadsSaver(context),
             CaseListTransfer(context, repository, File(context.cacheDir, "shared-test")),
-            CaseBackup(context, db, File(context.cacheDir, "shared-test"), iterations = 1_000),
+            CaseBackup(context, db, SentenciaFiles(File(context.filesDir, "sentencias-test")), File(context.cacheDir, "shared-test"), iterations = 1_000),
         )
         compose.setContent { SiseTrackerTheme { SettingsScreen(viewModel = viewModel) } }
 
@@ -386,7 +387,7 @@ class SavedListScreensTest {
             CatalogCrawlScheduler { WorkManager.getInstance(context) },
             DownloadsSaver(context),
             CaseListTransfer(context, repository, File(context.cacheDir, "shared-test")),
-            CaseBackup(context, db, File(context.cacheDir, "shared-test"), iterations = 1_000),
+            CaseBackup(context, db, SentenciaFiles(File(context.filesDir, "sentencias-test")), File(context.cacheDir, "shared-test"), iterations = 1_000),
         )
         compose.setContent { SiseTrackerTheme { SettingsScreen(viewModel = viewModel) } }
 

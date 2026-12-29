@@ -15,10 +15,11 @@ import java.time.LocalTime
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.UseSerializers
 import mx.sisetracker.data.dates.DateType
+import mx.sisetracker.data.download.DocumentType
 
 // Saved cases. Everything here is case text: it stays on the device (hard
-// rule 6), which the manifest's backup rules enforce, except in the two files
-// the user makes: one case's PDF, and the encrypted backup. The backup holds
+// rule 6), which the manifest's backup rules enforce, except in the files
+// the user makes: one case's PDF or official Excel, and the encrypted backup. The backup holds
 // these classes as JSON (see CaseBackup), so renaming a property needs a
 // @SerialName with the old name, and a new one needs a default.
 
@@ -77,6 +78,27 @@ data class AcuerdoEntity(
 data class AcuerdoFtsEntity(
     val resumen: String,
     val sintesis: String?,
+)
+
+/**
+ * An acuerdo only the case's official file has (see `ExpedienteOficial`): the
+ * case page doesn't list it, so it has no orden. All of a case's are replaced
+ * each time the user exports that file.
+ */
+@Serializable
+@Entity(
+    tableName = "acuerdos_oficiales",
+    primaryKeys = ["neun", "position"],
+    foreignKeys = [ForeignKey(CaseEntity::class, ["neun"], ["neun"], onDelete = ForeignKey.CASCADE)],
+)
+data class OfficialAcuerdoEntity(
+    val neun: String,
+    /** In the file's order, newest first. */
+    val position: Int,
+    val fechaAuto: LocalDate,
+    val fechaPublicacion: LocalDate?,
+    val tipoCuaderno: String,
+    val sintesis: String,
 )
 
 @Serializable
@@ -197,6 +219,102 @@ data class OwnDateEntity(
 data class ArchivedCaseEntity(
     @PrimaryKey val neun: String,
     val archivedAt: Long,
+)
+
+/**
+ * A sentencia the user saved from the portal's "Buscador de Sentencias" to
+ * use in their own cases (database version 5): what the portal says about
+ * it, and the user's note. Its document is a file (see SentenciaFiles), its
+ * text is in [SentenciaPageEntity].
+ */
+@Serializable
+@Entity(tableName = "sentencias", indices = [Index("documentUrl", unique = true)])
+data class SentenciaEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    /** The case it was given in. */
+    val neun: String,
+    /** The portal's number for this sentencia within its case; null when it didn't say. */
+    val sintesisOrden: Int? = null,
+    val expediente: String,
+    val organoName: String,
+    val tipoAsunto: String,
+    val materia: String = "",
+    val circuito: String = "",
+    val fecha: LocalDate? = null,
+    val tema: String = "",
+    val sintesis: String = "",
+    /** The public version's link, or null when the portal sent the file itself. */
+    val documentUrl: String? = null,
+    val documentType: DocumentType,
+    /** Pages with numbers to quote, or 0: a Word document, or no readable text. */
+    val pageCount: Int = 0,
+    /** The user's own words. */
+    val note: String = "",
+    val savedAt: Long,
+)
+
+/** A page's text: its paragraphs, separated by blank lines. A document without pages is all in page 1. */
+@Serializable
+@Entity(
+    tableName = "sentencia_pages",
+    primaryKeys = ["sentenciaId", "page"],
+    foreignKeys = [ForeignKey(SentenciaEntity::class, ["id"], ["sentenciaId"], onDelete = ForeignKey.CASCADE)],
+)
+data class SentenciaPageEntity(val sentenciaId: Long, val page: Int, val text: String)
+
+/** Full-text index over [SentenciaPageEntity], as [AcuerdoFtsEntity] is over the acuerdos. */
+@Fts4(
+    contentEntity = SentenciaPageEntity::class,
+    tokenizer = FtsOptions.TOKENIZER_UNICODE61,
+    tokenizerArgs = ["remove_diacritics=1"],
+)
+@Entity(tableName = "sentencia_pages_fts")
+data class SentenciaPageFtsEntity(val text: String)
+
+/** A passage the user marked to quote: a paragraph word for word, and their comment. */
+@Serializable
+@Entity(
+    tableName = "sentencia_passages",
+    foreignKeys = [ForeignKey(SentenciaEntity::class, ["id"], ["sentenciaId"], onDelete = ForeignKey.CASCADE)],
+    indices = [Index("sentenciaId", "page", "paragraph", unique = true)],
+)
+data class SentenciaPassageEntity(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val sentenciaId: Long,
+    val page: Int,
+    /** Position in the page, from 0. */
+    val paragraph: Int,
+    val quote: String,
+    val comment: String,
+    val createdAt: Long,
+)
+
+/** The user's tags, to group sentencias by subject. */
+@Entity(
+    tableName = "sentencia_tags",
+    primaryKeys = ["sentenciaId", "tag"],
+    foreignKeys = [ForeignKey(SentenciaEntity::class, ["id"], ["sentenciaId"], onDelete = ForeignKey.CASCADE)],
+)
+data class SentenciaTagEntity(val sentenciaId: Long, val tag: String)
+
+/** Which of the user's saved cases a sentencia is for. */
+@Entity(
+    tableName = "sentencia_cases",
+    primaryKeys = ["sentenciaId", "neun"],
+    foreignKeys = [
+        ForeignKey(SentenciaEntity::class, ["id"], ["sentenciaId"], onDelete = ForeignKey.CASCADE),
+        ForeignKey(CaseEntity::class, ["neun"], ["neun"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("neun")],
+)
+data class SentenciaCaseEntity(val sentenciaId: Long, val neun: String)
+
+/** A page with the words the user searched for. */
+data class SentenciaHit(
+    val sentenciaId: Long,
+    val page: Int,
+    /** As [AcuerdoSearchResult.snippet]. */
+    val snippet: String,
 )
 
 /** A row of "Mis expedientes". */

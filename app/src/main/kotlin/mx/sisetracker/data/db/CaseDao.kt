@@ -180,6 +180,18 @@ abstract class CaseDao {
     @Query("SELECT * FROM asuntos_relacionados WHERE neun = :neun ORDER BY position")
     abstract fun observeRelacionados(neun: String): Flow<List<AsuntoRelacionadoEntity>>
 
+    @Query("SELECT * FROM acuerdos_oficiales WHERE neun = :neun ORDER BY position")
+    abstract fun observeOfficialAcuerdos(neun: String): Flow<List<OfficialAcuerdoEntity>>
+
+    @Query("SELECT * FROM acuerdos_oficiales WHERE neun = :neun ORDER BY position")
+    abstract suspend fun getOfficialAcuerdos(neun: String): List<OfficialAcuerdoEntity>
+
+    @Insert
+    abstract suspend fun insertOfficialAcuerdos(acuerdos: List<OfficialAcuerdoEntity>)
+
+    @Query("DELETE FROM acuerdos_oficiales WHERE neun = :neun")
+    abstract suspend fun deleteOfficialAcuerdos(neun: String)
+
     @Query("SELECT * FROM captura WHERE neun = :neun ORDER BY position")
     abstract fun observeCaptura(neun: String): Flow<List<CapturaEntryEntity>>
 

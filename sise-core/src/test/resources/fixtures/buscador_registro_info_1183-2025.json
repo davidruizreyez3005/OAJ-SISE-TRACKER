@@ -1,0 +1,301 @@
+{
+ "message": "HTTP_200_OK",
+ "success": true,
+ "data": {
+  "detalle_esquema_encabezado": {
+   "AsuntoNeunId": 40612904,
+   "AsuntoExpediente": "1183/2025",
+   "NumeroOCC": "20255739005400076/2025",
+   "OrganoNombreOficial": "Juzgado Sexto de Distrito en Materia Penal en la Ciudad de México",
+   "TipoAsunto": "Amparo Indirecto"
+  },
+  "parte_seleccionada": {
+   "PersonaId": 201373092,
+   "TipoPersona": "Persona Jurídica",
+   "CaracterPersona": "AUTORIDAD DEL PODER JUDICIAL DE LA FEDERACIÓN",
+   "frontEndPrint": "Autoridad Del Poder Judicial De La Federación"
+  },
+  "tabla": [
+   {
+    "Seccion": "Datos generales",
+    "SeccionId": 4399,
+    "dataSource": [
+     {
+      "Etiqueta": "Fecha presentación",
+      "Valor": "27-11-2025"
+     },
+     {
+      "Etiqueta": "Fecha ingreso",
+      "Valor": "27-11-2025"
+     },
+     {
+      "Etiqueta": "Mesa",
+      "Valor": "III"
+     }
+    ],
+    "OrdenSuperPadre": 1
+   },
+   {
+    "Seccion": "Actos reclamados",
+    "SeccionId": 4416,
+    "dataSource": [
+     {
+      "Etiqueta": "Materia (amparo indirecto)",
+      "Valor": "Penal"
+     },
+     {
+      "Etiqueta": "SubMateria",
+      "Valor": "Extradición"
+     },
+     {
+      "Etiqueta": "Tipo de acto reclamado",
+      "Valor": "Actos fuera de juicio"
+     },
+     {
+      "Etiqueta": "Descripcion de Acto reclamado específico",
+      "Valor": "acuerdo de extradición"
+     },
+     {
+      "Etiqueta": "Entidad federativa",
+      "Valor": "Ciudad de México"
+     },
+     {
+      "Etiqueta": "Municipio/Alcaldía",
+      "Valor": "Xochimilco"
+     },
+     {
+      "Etiqueta": "Artículos constitucionales violados",
+      "Valor": "1, 14 y 16 "
+     }
+    ],
+    "OrdenSuperPadre": 2
+   },
+   {
+    "Seccion": "Resolución inicial",
+    "SeccionId": 17921,
+    "dataSource": [
+     {
+      "Etiqueta": "Fecha resolución inicial",
+      "Valor": "27-11-2025"
+     },
+     {
+      "Etiqueta": "Sentido resolución inicial",
+      "Valor": "Admisión"
+     }
+    ],
+    "OrdenSuperPadre": 7
+   },
+   {
+    "Seccion": "Audiencia",
+    "SeccionId": 18156,
+    "dataSource": [
+     {
+      "Etiqueta": "Fecha señalada para audiencia constitucional",
+      "Valor": "08-01-2026"
+     },
+     {
+      "Etiqueta": "Hora señalada para audiencia constitucional",
+      "Valor": "10:23"
+     },
+     {
+      "Etiqueta": "",
+      "Valor": ""
+     },
+     {
+      "Etiqueta": "Fecha celebración audiencia constitucional",
+      "Valor": "23-03-2026"
+     },
+     {
+      "Etiqueta": "Hora celebración audiencia constitucional",
+      "Valor": "10:23"
+     }
+    ],
+    "OrdenSuperPadre": 14
+   },
+   {
+    "Seccion": "Audiencia / Audiencia Diferimiento",
+    "SeccionId": 18157,
+    "dataSource": [
+     {
+      "Etiqueta": "Fecha señalada para audiencia constitucional(diferimiento)",
+      "Valor": "03-02-2026"
+     },
+     {
+      "Etiqueta": "Hora señalada para audiencia constitucional (diferimiento)",
+      "Valor": "09:13"
+     },
+     {
+      "Etiqueta": "",
+      "Valor": ""
+     },
+     {
+      "Etiqueta": "Fecha señalada para audiencia constitucional(diferimiento)",
+      "Valor": "19-02-2026"
+     },
+     {
+      "Etiqueta": "Hora señalada para audiencia constitucional (diferimiento)",
+      "Valor": "10:33"
+     },
+     {
+      "Etiqueta": "",
+      "Valor": ""
+     },
+     {
+      "Etiqueta": "Fecha señalada para audiencia constitucional(diferimiento)",
+      "Valor": "05-03-2026"
+     },
+     {
+      "Etiqueta": "Hora señalada para audiencia constitucional (diferimiento)",
+      "Valor": "10:33"
+     },
+     {
+      "Etiqueta": "",
+      "Valor": ""
+     },
+     {
+      "Etiqueta": "Fecha señalada para audiencia constitucional(diferimiento)",
+      "Valor": "23-03-2026"
+     },
+     {
+      "Etiqueta": "Hora señalada para audiencia constitucional (diferimiento)",
+      "Valor": "10:23"
+     }
+    ],
+    "OrdenSuperPadre": 14
+   },
+   {
+    "Seccion": "Sentencia",
+    "SeccionId": 17924,
+    "dataSource": [
+     {
+      "Etiqueta": "Fecha de sentencia",
+      "Valor": "12-06-2026"
+     },
+     {
+      "Etiqueta": "Sentido de sentencia o resolución que puso fin al juicio",
+      "Valor": "Ampara para efectos"
+     },
+     {
+      "Etiqueta": "Fecha notificación sentencia",
+      "Valor": "15-06-2026"
+     }
+    ],
+    "OrdenSuperPadre": 17
+   },
+   {
+    "Seccion": "Sentencia / Recurso contra sentencia",
+    "SeccionId": 4617,
+    "dataSource": [
+     {
+      "Etiqueta": "Fecha interposición recurso contra sentencia",
+      "Valor": "26-06-2026"
+     },
+     {
+      "Etiqueta": "Tipo recurso contra sentencia",
+      "Valor": "Revisión"
+     },
+     {
+      "Etiqueta": "Número de toca",
+      "Valor": "293/2026"
+     },
+     {
+      "Etiqueta": "Tribunal Colegiado de Circuito que conoce del recurso contra sentencia",
+      "Valor": "A solicitud comerciante"
+     }
+    ],
+    "OrdenSuperPadre": 17
+   },
+   {
+    "Seccion": "Suspensión del acto reclamado",
+    "SeccionId": 4706,
+    "dataSource": [
+     {
+      "Etiqueta": "Suspensión del acto reclamado",
+      "Valor": "Oficio"
+     }
+    ],
+    "OrdenSuperPadre": 19
+   },
+   {
+    "Seccion": "Suspensión del acto reclamado / Suspensión provisional",
+    "SeccionId": 4707,
+    "dataSource": [
+     {
+      "Etiqueta": "Fecha suspensión provisional",
+      "Valor": "27-11-2025"
+     },
+     {
+      "Etiqueta": "Sentido suspensión provisional",
+      "Valor": "Niega"
+     }
+    ],
+    "OrdenSuperPadre": 19
+   },
+   {
+    "Seccion": "Suspensión del acto reclamado / Audiencia incidental",
+    "SeccionId": 4719,
+    "dataSource": [
+     {
+      "Etiqueta": "Fecha señalada para audiencia incidental",
+      "Valor": "05-12-2025"
+     },
+     {
+      "Etiqueta": "Hora señalada para audiencia incidental",
+      "Valor": "11:03"
+     },
+     {
+      "Etiqueta": "",
+      "Valor": ""
+     },
+     {
+      "Etiqueta": "Fecha señalada para Audiencia Incidental (Sin efectos)",
+      "Valor": "05-12-2025"
+     },
+     {
+      "Etiqueta": "Hora señalada para Audiencia Incidental (Sin efectos)",
+      "Valor": "11:03"
+     }
+    ],
+    "OrdenSuperPadre": 19
+   },
+   {
+    "Seccion": "Suspensión del acto reclamado / Suspensión definitiva",
+    "SeccionId": 4730,
+    "dataSource": [
+     {
+      "Etiqueta": "Fecha suspensión definitiva",
+      "Valor": "05-12-2025"
+     },
+     {
+      "Etiqueta": "Hora suspensión definitiva",
+      "Valor": "11:03"
+     },
+     {
+      "Etiqueta": "Sentido suspensión definitiva",
+      "Valor": "Sin materia"
+     },
+     {
+      "Etiqueta": "Fecha de notificación",
+      "Valor": "08-12-2025"
+     }
+    ],
+    "OrdenSuperPadre": 19
+   },
+   {
+    "Seccion": "Suspensión del acto reclamado / Suspensión de plano",
+    "SeccionId": 4744,
+    "dataSource": [
+     {
+      "Etiqueta": "Fecha suspensión de plano",
+      "Valor": "27-11-2025"
+     },
+     {
+      "Etiqueta": "Sentido suspensión de plano",
+      "Valor": "Concede"
+     }
+    ],
+    "OrdenSuperPadre": 19
+   }
+  ]
+ }
+}

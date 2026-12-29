@@ -6,3 +6,9 @@
 # break in a release build only.
 -dontobfuscate
 -keepattributes SourceFile,LineNumberTable
+
+# PDFBox reads the sentencias' text. It creates some of its classes by name
+# (e.g. for protected PDFs), which only a release build would miss.
+-keep class com.tom_roush.** { *; }
+# Its optional JPEG 2000 library: images aren't read.
+-dontwarn com.gemalto.jp2.**

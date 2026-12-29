@@ -404,6 +404,8 @@
     <string name="download_title">Descargar expediente completo</string>
     <string name="download_body">Crea un PDF con los datos generales, la Captura de Información, las resoluciones, los asuntos relacionados y cada acuerdo con su síntesis completa. Si hay sentencias publicadas, descarga también su versión pública.\n\nLas síntesis que falten se piden al portal una por una, así que puede tardar unos minutos. Puedes salir de la app mientras tanto.</string>
     <string name="download_privacy">Los archivos quedan en Descargas, fuera de la app: su bloqueo no los protege, y las síntesis pueden incluir nombres de las partes. Tu etiqueta y tu nota no se incluyen.</string>
+    <string name="download_official_body">O descarga el Excel oficial: lo genera el sitio del Buscador de Sentencias, de una sola vez.</string>
+    <string name="download_official">Expediente oficial (Excel)</string>
     <string name="download_action">Descargar</string>
     <string name="download_queued">La descarga empezará en cuanto haya conexión.</string>
     <string name="download_running">Descargando el expediente: %1$d de %2$d consultas.</string>
@@ -540,7 +542,7 @@
     <!-- The encrypted backup. -->
     <string name="settings_section_respaldo">Respaldo</string>
     <string name="backup_create">Crear un respaldo</string>
-    <string name="backup_create_help">Un archivo cifrado con todo: expedientes, síntesis, notas y fechas.</string>
+    <string name="backup_create_help">Un archivo cifrado con todo: expedientes, sentencias, notas y fechas.</string>
     <string name="backup_last">Último respaldo: %1$s</string>
     <string name="backup_never">Aún no has hecho ningún respaldo.</string>
     <string name="backup_create_body">Elige una contraseña. El archivo solo se abre con ella.</string>
@@ -575,5 +577,147 @@
         <item quantity="many">%d ya estaban en el teléfono.</item>
         <item quantity="other">%d ya estaban en el teléfono.</item>
     </plurals>
+    <plurals name="backup_restored_sentencias">
+        <item quantity="one">Se agregó %d sentencia.</item>
+        <item quantity="many">Se agregaron %d sentencias.</item>
+        <item quantity="other">Se agregaron %d sentencias.</item>
+    </plurals>
     <string name="home_restore_hint">¿Cambiaste de teléfono? Restaura tu respaldo en Ajustes.</string>
+
+    <!-- "Sentencias": the saved ones. -->
+    <string name="sentencias_title">Sentencias</string>
+    <plurals name="sentencias_count">
+        <item quantity="one">%d guardada</item>
+        <item quantity="many">%d guardadas</item>
+        <item quantity="other">%d guardadas</item>
+    </plurals>
+    <plurals name="sentencias_passages">
+        <item quantity="one">%d pasaje</item>
+        <item quantity="many">%d pasajes</item>
+        <item quantity="other">%d pasajes</item>
+    </plurals>
+    <plurals name="sentencias_cases">
+        <item quantity="one">%d expediente</item>
+        <item quantity="many">%d expedientes</item>
+        <item quantity="other">%d expedientes</item>
+    </plurals>
+    <plurals name="sentencias_more_pages">
+        <item quantity="one">Y en %d página más</item>
+        <item quantity="many">Y en %d páginas más</item>
+        <item quantity="other">Y en %d páginas más</item>
+    </plurals>
+    <string name="sentencias_search_portal">Buscar en el portal</string>
+    <string name="sentencias_filter">Buscar en tus sentencias</string>
+    <string name="sentencias_none">Ninguna coincide</string>
+    <string name="sentencias_none_body">Prueba con menos palabras o quita la etiqueta. Aquí solo se busca en las sentencias que guardaste.</string>
+    <string name="sentencias_empty">Tu biblioteca de sentencias</string>
+    <string name="sentencias_empty_body">Reúne aquí los precedentes que te sirven, con su texto completo y sin conexión.</string>
+    <string name="sentencias_how">Cómo funciona</string>
+    <string name="sentencias_how_search">Busca en el Buscador de Sentencias oficial, por palabras, materia u órgano.</string>
+    <string name="sentencias_how_save">Abre una sentencia y toca «Guardar».</string>
+    <string name="sentencias_how_use">Marca pasajes, cópialos con su cita y lígala a tus expedientes.</string>
+
+    <!-- One saved sentencia. -->
+    <string name="sentencia_tab_info">Ficha</string>
+    <string name="sentencia_tab_text">Texto</string>
+    <string name="sentencia_page">Página %1$d de %2$d</string>
+    <string name="sentencia_page_short">p. %1$d</string>
+    <string name="sentencia_date">Sentencia del %1$s</string>
+    <string name="sentencia_neun">NEUN %1$s</string>
+    <string name="sentencia_tema">Tema</string>
+    <string name="sentencia_sintesis">Síntesis</string>
+    <string name="sentencia_check_firm">Antes de citarla, revisa si quedó firme: pudo modificarse o revocarse en revisión.</string>
+    <string name="sentencia_copy_reference">Copiar la cita</string>
+    <string name="sentencia_search_case">Buscar su expediente</string>
+    <string name="sentencia_cases">Para estos expedientes</string>
+    <string name="sentencia_no_cases">Cuando guardes un expediente podrás ligarla a él.</string>
+    <string name="sentencia_link_case">Ligar a un expediente</string>
+    <string name="sentencia_done">Listo</string>
+    <string name="sentencia_tags">Etiquetas</string>
+    <string name="sentencia_add_tag">Agregar etiqueta</string>
+    <string name="sentencia_remove_tag">Quitar</string>
+    <string name="sentencia_tag_field">Etiqueta</string>
+    <string name="sentencia_tag_help">Un tema o argumento, por ejemplo: extradición.</string>
+    <string name="sentencia_tag_add">Agregar</string>
+    <string name="sentencia_note">Nota</string>
+    <string name="sentencia_add_note">Agregar nota</string>
+    <string name="sentencia_note_field">Por qué te sirve</string>
+    <string name="sentencia_passages">Pasajes marcados</string>
+    <string name="sentencia_no_passages">Toca un párrafo en «Texto» para marcarlo o copiarlo con su cita.</string>
+    <string name="sentencia_passage_title">Pasaje</string>
+    <string name="sentencia_copy_quote">Copiar con su cita</string>
+    <string name="sentencia_comment">Comentario</string>
+    <string name="sentencia_mark">Marcar pasaje</string>
+    <string name="sentencia_unmark">Quitar marca</string>
+    <string name="sentencia_find">Buscar en esta sentencia</string>
+    <string name="sentencia_tap_hint">Toca un párrafo para marcarlo o citarlo.</string>
+    <string name="sentencia_find_none">Sin resultados</string>
+    <string name="sentencia_find_position">%1$d de %2$d</string>
+    <string name="sentencia_find_previous">Resultado anterior</string>
+    <string name="sentencia_find_next">Resultado siguiente</string>
+    <string name="sentencia_no_text">Sin texto para leer aquí</string>
+    <string name="sentencia_no_text_body">El documento está escaneado o en un formato antiguo de Word. Puedes abrirlo en otra app.</string>
+    <string name="sentencia_open_document">Abrir el documento</string>
+    <string name="sentencia_no_viewer">No hay una app para abrir este documento.</string>
+    <string name="sentencia_document_missing">No se encontró el documento.</string>
+    <string name="sentencia_clip_label">Cita de una sentencia</string>
+    <string name="sentencia_copied">Copiado con su cita</string>
+    <string name="sentencia_delete">Eliminar sentencia</string>
+    <string name="sentencia_delete_title">¿Eliminar esta sentencia?</string>
+    <string name="sentencia_delete_body">Se borran el documento, sus pasajes, etiquetas y nota de este teléfono.</string>
+
+    <!-- The official "Buscador de Sentencias" inside the app. -->
+    <string name="buscador_title">Buscador de Sentencias</string>
+    <string name="buscador_subtitle">Sitio oficial · ejusticia.cjf.gob.mx</string>
+    <string name="buscador_for_case">Para el expediente %1$s</string>
+    <string name="buscador_case_title">Expediente en el sitio oficial</string>
+    <string name="buscador_case_help">Toca «Exportar captura» en la página para obtener el expediente oficial en Excel, o «Sentencia» para ver las publicadas.</string>
+    <string name="buscador_old_webview">Actualiza «Android System WebView» en Play Store para poder guardar desde aquí. Mientras tanto, los documentos se abren en el navegador.</string>
+    <string name="buscador_found">Sentencia encontrada</string>
+    <string name="buscador_already">Ya está en tu biblioteca</string>
+    <string name="buscador_saved">Guardada en tu biblioteca</string>
+    <string name="buscador_will_link">Se ligará a tu expediente %1$s.</string>
+    <string name="buscador_linked">Ligada a tu expediente %1$s.</string>
+    <string name="buscador_saving">Descargando y leyendo el documento…</string>
+    <string name="buscador_no_document">El portal no entregó el documento. Intenta de nuevo más tarde.</string>
+    <string name="buscador_only_view">Solo ver</string>
+    <string name="buscador_keep_searching">Seguir buscando</string>
+    <string name="buscador_open">Abrir</string>
+    <string name="export_case_title">Expediente oficial %1$s</string>
+    <string name="export_case_body">Excel del Buscador de Sentencias: datos de cada parte, todos los acuerdos con su síntesis completa, resoluciones y asuntos relacionados.</string>
+    <plurals name="export_filled">
+        <item quantity="one">Se completó %d síntesis de tu expediente guardado. Ya puedes leerla sin conexión.</item>
+        <item quantity="many">Se completaron %d síntesis de tu expediente guardado. Ya puedes leerlas sin conexión.</item>
+        <item quantity="other">Se completaron %d síntesis de tu expediente guardado. Ya puedes leerlas sin conexión.</item>
+    </plurals>
+    <string name="export_results_title">Resultados en Excel</string>
+    <string name="export_privacy">El archivo queda en Descargas, fuera de la app: su bloqueo no lo protege, y las síntesis pueden incluir nombres de las partes.</string>
+    <string name="export_save">Guardar en Descargas</string>
+    <string name="export_saved">Guardado en Descargas/%1$s.</string>
+    <string name="export_ready">Listo para compartir o guardar.</string>
+    <string name="export_failed">No se pudo guardar el archivo.</string>
+    <string name="export_no_viewer">No hay una app para abrir archivos de Excel.</string>
+
+    <!-- Sentencias in a case. -->
+    <string name="case_tab_sentencias">Sentencias %1$d</string>
+    <string name="case_no_sentencias">Sin sentencias ligadas</string>
+    <string name="case_no_sentencias_body">Liga aquí los precedentes que quieras usar en este expediente.</string>
+
+    <!-- Acuerdos only the official file has. -->
+    <plurals name="case_official_count">
+        <item quantity="one">%d acuerdo que el SISE no muestra</item>
+        <item quantity="many">%d acuerdos que el SISE no muestra</item>
+        <item quantity="other">%d acuerdos que el SISE no muestra</item>
+    </plurals>
+    <plurals name="export_unlisted">
+        <item quantity="one">%d acuerdo de este archivo no aparece en el SISE. Lo encuentras al inicio de «Acuerdos», en tu expediente.</item>
+        <item quantity="many">%d acuerdos de este archivo no aparecen en el SISE. Los encuentras al inicio de «Acuerdos», en tu expediente.</item>
+        <item quantity="other">%d acuerdos de este archivo no aparecen en el SISE. Los encuentras al inicio de «Acuerdos», en tu expediente.</item>
+    </plurals>
+    <string name="case_official_title">Acuerdos que el SISE no muestra</string>
+    <string name="case_official_help">Tomado del expediente oficial en Excel. Vuelve a exportarlo para ver si hay más.</string>
+    <string name="pdf_official_source">Tomados del expediente oficial en Excel del Buscador de Sentencias.</string>
+    <string name="case_official_tag">Expediente oficial</string>
+    <string name="case_official_show">Mostrar</string>
+    <string name="case_official_hide">Ocultar</string>
 </resources>

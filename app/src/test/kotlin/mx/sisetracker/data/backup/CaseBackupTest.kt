@@ -6,6 +6,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.time.LocalDate
 import java.time.LocalTime
+import kotlin.random.Random
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import mx.sisetracker.core.CaseUrl
@@ -15,12 +16,18 @@ import mx.sisetracker.data.dates.DateType
 import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.lookup.LookupRepository
+import mx.sisetracker.data.sentencias.FoundSentencia
+import mx.sisetracker.data.sentencias.SentenciaDocument
+import mx.sisetracker.data.sentencias.SentenciaFiles
+import mx.sisetracker.data.sentencias.SentenciaRepository
+import mx.sisetracker.data.sentencias.SentenciaSource
 import mx.sisetracker.testing.FakeSiseClient
 import mx.sisetracker.testing.Fixtures
 import mx.sisetracker.testing.ftsOrdenes
 import mx.sisetracker.testing.inMemoryDatabase
 import mx.sisetracker.testing.parseCase
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -45,10 +52,11 @@ class CaseBackupTest {
     private lateinit var old: Phone
     private lateinit var new: Phone
 
-    private inner class Phone {
+    private inner class Phone(name: String) {
         val db: SiseDatabase = inMemoryDatabase()
+        val files = SentenciaFiles(File(dir, name))
         val cases = CaseRepository(db, client, LookupRepository(client), now = { 1_000 })
-        val backup = CaseBackup(context, db, dir, iterations = 1_000, now = { 1_798_000_000_000 })
+        val backup = CaseBackup(context, db, files, dir, iterations = 1_000, now = { 1_798_000_000_000 })
         val dao = db.caseDao()
 
         suspend fun write(): ByteArray = ByteArrayOutputStream().also { backup.write(it, password.toCharArray()) }.toByteArray()
@@ -58,8 +66,8 @@ class CaseBackupTest {
 
     @Before
     fun setUp() {
-        old = Phone()
-        new = Phone()
+        old = Phone("old")
+        new = Phone("new")
     }
 
     @After
@@ -101,6 +109,73 @@ class CaseBackupTest {
         // The text search works on what was restored.
         assertEquals(listOf(38), new.db.ftsOrdenes("comillas"))
         assertTrue(client.requests.isEmpty())
+    }
+
+    /** Bigger than one of the backup's chunks, compressed or not. */
+    private val document = "%PDF-1.4 not really".toByteArray() + Random(7).nextBytes(100_000)
+
+    private val ruling = FoundSentencia(
+        neun = neun,
+        sintesisOrden = 32,
+        expediente = "1183/2025",
+        organoName = "Juzgado Sexto",
+        tipoAsunto = "Amparo Indirecto",
+        document = SentenciaSource.File(document),
+    )
+
+    private fun Phone.sentencias() = SentenciaRepository(db, client, SentenciaDocument(context), files)
+
+    private suspend fun Phone.fillLibrary(): Long = with(sentencias()) {
+        val id = save(ruling, forCase = neun)
+        addTag(id, "Extradición")
+        setNote(id, "Citar en la revisión")
+        savePassage(id, page = 14, paragraph = 2, quote = "Lo que dice.", comment = "Clave")
+        id
+    }
+
+    private suspend fun Phone.library() = sentencias().observeAll().first().map { saved ->
+        saved.copy(sentencia = saved.sentencia.copy(id = 0), passages = saved.passages.map { it.copy(id = 0, sentenciaId = 0) })
+    }
+
+    @Test
+    fun `sentencias come back with their document, tags, passages and cases`() = runTest {
+        old.fill()
+        old.fillLibrary()
+        new.cases.save(url, page)
+        // Takes the first ids, so the restored one gets others.
+        new.sentencias().save(ruling.copy(neun = "7", expediente = "7/2024"))
+
+        val file = old.write()
+        assertEquals(RestoreResult(added = 0, already = 1, sentenciasAdded = 1), new.restore(file))
+
+        assertEquals(old.library().single(), new.library().single { it.sentencia.neun == neun })
+        val id = new.db.sentenciaDao().findByNeun(neun).single().id
+        assertArrayEquals(document, new.files.of(id).readBytes())
+        assertEquals(RestoreResult(added = 0, already = 1, sentenciasAlready = 1), new.restore(file))
+        assertEquals(2, new.library().size)
+    }
+
+    @Test
+    fun `a cut backup leaves no document behind`() = runTest {
+        old.fill()
+        old.fillLibrary()
+        val file = old.write()
+        try {
+            new.restore(file.copyOf(file.size - 20))
+            fail()
+        } catch (e: BackupException) {
+            assertEquals(BackupException.Reason.DAMAGED, e.reason)
+        }
+        assertTrue(new.library().isEmpty())
+        assertTrue(File(dir, "new").listFiles().orEmpty().isEmpty())
+    }
+
+    @Test
+    fun `only a backup with sentencias needs this version of the app`() = runTest {
+        old.fill()
+        assertEquals(BackupCrypto.VERSION_CASES, old.write()[6].toInt())
+        old.fillLibrary()
+        assertEquals(BackupCrypto.VERSION, old.write()[6].toInt())
     }
 
     @Test

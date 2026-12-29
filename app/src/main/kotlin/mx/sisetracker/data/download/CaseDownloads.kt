@@ -128,7 +128,7 @@ class CaseDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
             return SavedFiles(outcome.files.map { FileProvider.getUriForFile(applicationContext, authority, it.file).toString() }, folder = null)
         }
         val saver = (applicationContext as SiseApp).container.downloadsSaver
-        val folder = "$FOLDER/${outcome.case.expediente.replace('/', '-')} NEUN ${outcome.case.neun}"
+        val folder = caseFolder(outcome.case.expediente, outcome.case.neun)
         val uris = outcome.files.map { saver.saveToDownloads(it.file, it.mimeType, folder) ?: return null }
         outcome.files.first().file.parentFile?.deleteRecursively()
         return SavedFiles(uris.map(Uri::toString), folder)
@@ -141,16 +141,20 @@ class CaseDownloadWorker(context: Context, params: WorkerParameters) : Coroutine
         const val KEY_URIS = "uris"
         const val KEY_FOLDER = "folder"
         const val KEY_MISSING = "missing"
-        private const val FOLDER = "Acuerdario"
     }
 }
 
-/** Opens the case's PDF, or shares every file when they couldn't go to Downloads. */
-fun SavedFiles.openIntent(context: Context): Intent {
+/** Where in Downloads a case's files go. */
+fun caseFolder(expediente: String, neun: String): String = "$FOLDER/${expediente.replace('/', '-')} NEUN $neun"
+
+internal const val FOLDER = "Acuerdario"
+
+/** Opens the first file (the case's PDF, unless [mimeType] says otherwise), or shares every file when they couldn't go to Downloads. */
+fun SavedFiles.openIntent(context: Context, mimeType: String = DocumentType.PDF.mimeType): Intent {
     val all = ArrayList(uris.map(String::toUri))
     if (folder != null) {
         return Intent(Intent.ACTION_VIEW)
-            .setDataAndType(all.first(), DocumentType.PDF.mimeType)
+            .setDataAndType(all.first(), mimeType)
             .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
     }
     val send = Intent(Intent.ACTION_SEND_MULTIPLE)

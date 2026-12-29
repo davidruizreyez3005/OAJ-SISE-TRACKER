@@ -10,11 +10,13 @@ import java.time.LocalTime
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import mx.sisetracker.data.dates.DateType
+import mx.sisetracker.data.download.DocumentType
 import mx.sisetracker.testing.ftsOrdenes
 import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -48,6 +50,11 @@ class SiseDatabaseMigrationTest {
                 for (i in 0 until entities.length()) {
                     val entity = entities.getJSONObject(i)
                     db.execSQL(entity.getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
+                    entity.optJSONArray("indices")?.let { indices ->
+                        for (x in 0 until indices.length()) {
+                            db.execSQL(indices.getJSONObject(x).getString("createSql").replace("\${TABLE_NAME}", entity.getString("tableName")))
+                        }
+                    }
                     entity.optJSONArray("contentSyncTriggers")?.let { triggers ->
                         for (t in 0 until triggers.length()) db.execSQL(triggers.getString(t))
                     }
@@ -148,5 +155,37 @@ class SiseDatabaseMigrationTest {
         dao.deleteCase("40612904")
         assertEquals(emptyList<OwnDateEntity>(), dao.getDates("40612904"))
         assertNull(dao.getArchivedAt("40612904"))
+    }
+
+    @Test
+    fun `version 4 migrates to 5 keeping everything and adding sentencias`() = runTest {
+        createVersion(4)
+
+        val db = Room.databaseBuilder(context, SiseDatabase::class.java, name)
+            .addMigrations(*SiseDatabase.MIGRATIONS)
+            .allowMainThreadQueries()
+            .build()
+            .also { room = it }
+        val dao = db.sentenciaDao()
+
+        assertEquals("1183/2025", db.caseDao().getCase("40612904")?.expediente)
+        assertEquals(listOf(38), db.ftsOrdenes("colegiado"))
+        assertEquals(emptyList<OfficialAcuerdoEntity>(), db.caseDao().getOfficialAcuerdos("40612904"))
+        val id = dao.insert(
+            SentenciaEntity(
+                neun = "40612904",
+                expediente = "1183/2025",
+                organoName = "Juzgado Sexto",
+                tipoAsunto = "Amparo Indirecto",
+                documentType = DocumentType.PDF,
+                savedAt = 3000,
+            ),
+        )
+        dao.insertPages(listOf(SentenciaPageEntity(id, 2, "La extradici\u00f3n es excepcional.")))
+        dao.insertCaseLinks(listOf(SentenciaCaseEntity(id, "40612904")))
+        // The migrated database keeps the search index up to date.
+        assertEquals(listOf(2), dao.search("extradicion*", "[", "]", 10).map { it.page })
+        dao.delete(id)
+        assertTrue(dao.search("extradicion*", "[", "]", 10).isEmpty())
     }
 }

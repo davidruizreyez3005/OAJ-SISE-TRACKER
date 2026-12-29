@@ -45,7 +45,11 @@ class BackupException(val reason: Reason, cause: Throwable? = null) : IOExceptio
  * memory.
  */
 internal object BackupCrypto {
-    const val VERSION = 1
+    /** 1: cases. */
+    const val VERSION_CASES = 1
+
+    /** 2: also sentencias, which apps before 0.7.0 would drop without a word; they refuse it instead. */
+    const val VERSION = 2
     const val CHUNK_BYTES = 64 * 1024
 
     /** OWASP's 2023 figure for PBKDF2-HMAC-SHA256; a second or so on a phone. */
@@ -60,12 +64,17 @@ internal object BackupCrypto {
     private val magic = "SISEBK".toByteArray(Charsets.US_ASCII)
 
     /** Encrypts what's written to it into [out]. [OutputStream.close] seals the last chunk. */
-    fun encrypt(out: OutputStream, password: CharArray, iterations: Int = ITERATIONS): OutputStream {
+    fun encrypt(
+        out: OutputStream,
+        password: CharArray,
+        iterations: Int = ITERATIONS,
+        version: Int = VERSION,
+    ): OutputStream {
         val random = SecureRandom()
         val salt = ByteArray(SALT_BYTES).also(random::nextBytes)
         val prefix = ByteArray(PREFIX_BYTES).also(random::nextBytes)
         val header = ByteBuffer.allocate(HEADER_BYTES)
-            .put(magic).put(VERSION.toByte()).putInt(iterations).put(salt).put(prefix).put(0)
+            .put(magic).put(version.toByte()).putInt(iterations).put(salt).put(prefix).put(0)
             .array()
         out.write(header)
         return Sealing(out, Chunks(key(password, salt, iterations), prefix, header))
@@ -83,7 +92,7 @@ internal object BackupCrypto {
         val fields = ByteBuffer.wrap(header)
         val start = ByteArray(magic.size).also(fields::get)
         if (!start.contentEquals(magic)) throw BackupException(BackupException.Reason.NOT_A_BACKUP)
-        if (fields.get().toInt() != VERSION) throw BackupException(BackupException.Reason.TOO_NEW)
+        if (fields.get().toInt() !in VERSION_CASES..VERSION) throw BackupException(BackupException.Reason.TOO_NEW)
         val iterations = fields.getInt()
         // A made-up count would keep the phone busy for hours.
         if (iterations !in 1..MAX_ITERATIONS) throw BackupException(BackupException.Reason.DAMAGED)

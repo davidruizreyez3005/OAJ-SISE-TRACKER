@@ -28,6 +28,7 @@ import mx.sisetracker.data.check.DailyCheckScheduler
 import mx.sisetracker.data.crawl.CatalogCrawlScheduler
 import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.lookup.LookupRepository
+import mx.sisetracker.data.sentencias.SentenciaFiles
 import mx.sisetracker.data.settings.CheckReport
 import mx.sisetracker.data.settings.SettingsStore
 import mx.sisetracker.data.transfer.CaseListTransfer
@@ -166,7 +167,7 @@ class LargeTextTest {
             CatalogCrawlScheduler { WorkManager.getInstance(context) },
             DownloadsSaver(context),
             CaseListTransfer(context, repository, File(context.cacheDir, "shared-large")),
-            CaseBackup(context, db, File(context.cacheDir, "shared-large"), iterations = 1_000),
+            CaseBackup(context, db, SentenciaFiles(File(context.filesDir, "sentencias-test")), File(context.cacheDir, "shared-large"), iterations = 1_000),
         )
         show { SettingsScreen(viewModel = viewModel) }
 

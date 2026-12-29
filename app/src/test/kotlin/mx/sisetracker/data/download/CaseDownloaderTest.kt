@@ -7,11 +7,13 @@ import androidx.core.graphics.createBitmap
 import java.io.File
 import java.io.OutputStream
 import java.net.UnknownHostException
+import java.time.LocalDate
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import mx.sisetracker.core.CaseUrl
 import mx.sisetracker.core.SintesisPageParser
 import mx.sisetracker.data.cases.CaseRepository
+import mx.sisetracker.data.db.OfficialAcuerdoEntity
 import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.lookup.LookupRepository
 import mx.sisetracker.data.net.PortalBusyException
@@ -192,6 +194,7 @@ class CaseDownloaderTest {
             cases.observeResoluciones(neun).first().map { ResolucionFile(it, "1183-2025 resolución 2026-06-12.pdf") },
             cases.observeRelacionados(neun).first(),
             cases.observeCaptura(neun).first(),
+            List(2) { OfficialAcuerdoEntity(neun, it, LocalDate.of(2026, 3, 2 + it), null, "Principal", "Citatorio al defensor.\nNotifíquese.") },
         )
         dir.mkdirs()
         val documents = mutableListOf<BitmapPages>()
@@ -202,6 +205,9 @@ class CaseDownloaderTest {
         assertTrue("$pages pages", pages in texts.size + 8..texts.size + 25)
         // The index was laid out twice, the same both times.
         assertEquals(documents[0].count, documents[1].count)
+        // The official file's go last, together on one page more.
+        val without = CasePdf(context.resources) { BitmapPages(keep = false) }.write(contents.copy(official = emptyList()), File(dir, "y.pdf"))
+        assertEquals(without + 1, pages)
         documents[1].saveSheet("expediente_pdf", listOf(1, 2, 3, 4, 5, 6, 7, 8, pages - 1, pages))
     }
 

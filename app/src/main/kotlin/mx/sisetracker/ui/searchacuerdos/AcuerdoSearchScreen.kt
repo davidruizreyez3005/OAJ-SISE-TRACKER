@@ -23,23 +23,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.SpanStyle
-import androidx.compose.ui.text.buildAnnotatedString
-import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import mx.sisetracker.R
 import mx.sisetracker.core.SiseDates
 import mx.sisetracker.data.db.AcuerdoSearchResult
-import mx.sisetracker.data.db.SnippetMarkers
 import mx.sisetracker.ui.components.BackButton
 import mx.sisetracker.ui.components.EmptyState
 import mx.sisetracker.ui.components.SearchField
@@ -47,6 +40,7 @@ import mx.sisetracker.ui.components.SectionLabel
 import mx.sisetracker.ui.components.SiseCard
 import mx.sisetracker.ui.components.SiseTopAppBar
 import mx.sisetracker.ui.components.cardNameLines
+import mx.sisetracker.ui.components.highlightedSnippet
 
 /** Full-text search over every saved résumé and síntesis. */
 @Composable
@@ -145,7 +139,7 @@ private fun ResultCard(
             )
             Text(
                 remember(result.snippet, highlight, highlightBackground) {
-                    highlighted(result.snippet, highlight, highlightBackground)
+                    highlightedSnippet(result.snippet, highlight, highlightBackground)
                 },
                 style = MaterialTheme.typography.bodyMedium,
                 maxLines = 4,
@@ -162,23 +156,5 @@ private fun ResultCard(
         TextButton(onClick = onOpenCase, modifier = Modifier.padding(start = 4.dp, bottom = 4.dp)) {
             Text(stringResource(R.string.acuerdo_search_open_case))
         }
-    }
-}
-
-/** The snippet on one line, with the matched words bold on a gold tint. */
-private fun highlighted(snippet: String, color: Color, background: Color): AnnotatedString = buildAnnotatedString {
-    var rest = snippet.replace('\n', ' ')
-    while (rest.isNotEmpty()) {
-        val start = rest.indexOf(SnippetMarkers.START)
-        if (start < 0) {
-            append(rest)
-            break
-        }
-        append(rest.substring(0, start))
-        val end = rest.indexOf(SnippetMarkers.END, start + 1).takeIf { it >= 0 } ?: rest.length
-        withStyle(SpanStyle(fontWeight = FontWeight.Bold, color = color, background = background)) {
-            append(rest.substring(start + 1, end))
-        }
-        rest = if (end < rest.length) rest.substring(end + 1) else ""
     }
 }

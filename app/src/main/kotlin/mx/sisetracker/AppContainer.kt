@@ -21,6 +21,7 @@ import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.download.CaseDownloader
 import mx.sisetracker.data.download.CaseDownloads
 import mx.sisetracker.data.download.CasePdf
+import mx.sisetracker.data.download.ExportedFileSaver
 import mx.sisetracker.data.download.WorkManagerCaseDownloads
 import mx.sisetracker.data.hearings.HearingReminderScheduler
 import mx.sisetracker.data.hearings.HearingReminders
@@ -31,6 +32,9 @@ import mx.sisetracker.data.net.OkHttpSiseClient
 import mx.sisetracker.data.net.PoliteRequestQueue
 import mx.sisetracker.data.net.SiseClient
 import mx.sisetracker.data.net.UserAgent
+import mx.sisetracker.data.sentencias.SentenciaDocument
+import mx.sisetracker.data.sentencias.SentenciaFiles
+import mx.sisetracker.data.sentencias.SentenciaRepository
 import mx.sisetracker.data.settings.SettingsStore
 import mx.sisetracker.data.settings.settingsDataStore
 import mx.sisetracker.data.transfer.CaseListTransfer
@@ -125,7 +129,19 @@ class AppContainer(private val app: Application) {
 
     val caseDownloads: CaseDownloads by lazy { WorkManagerCaseDownloads { WorkManager.getInstance(app) } }
 
-    val caseBackup: CaseBackup by lazy { CaseBackup(app, database, shareDir = File(app.cacheDir, "shared")) }
+    private val sentenciaFiles: SentenciaFiles by lazy { SentenciaFiles(File(app.filesDir, "sentencias")) }
+
+    val sentenciaRepository: SentenciaRepository by lazy {
+        SentenciaRepository(database, siseClient, SentenciaDocument(app), sentenciaFiles)
+    }
+
+    val exportedFileSaver: ExportedFileSaver by lazy {
+        ExportedFileSaver(app, downloadsSaver, File(app.cacheDir, "shared"))
+    }
+
+    val caseBackup: CaseBackup by lazy {
+        CaseBackup(app, database, sentenciaFiles, shareDir = File(app.cacheDir, "shared"))
+    }
 
     val caseListTransfer: CaseListTransfer by lazy {
         CaseListTransfer(app, caseRepository, shareDir = File(app.cacheDir, "shared"))

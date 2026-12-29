@@ -9,6 +9,7 @@ import androidx.navigation.toRoute
 import java.time.LocalDate
 import java.time.LocalDateTime
 import java.time.ZoneId
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -31,8 +32,10 @@ import mx.sisetracker.data.db.AsuntoRelacionadoEntity
 import mx.sisetracker.data.db.CapturaEntryEntity
 import mx.sisetracker.data.db.CaseEntity
 import mx.sisetracker.data.db.CaseNoteEntity
+import mx.sisetracker.data.db.OfficialAcuerdoEntity
 import mx.sisetracker.data.db.OwnDateEntity
 import mx.sisetracker.data.db.ResolucionEntity
+import mx.sisetracker.data.db.SentenciaEntity
 import mx.sisetracker.data.download.CaseDownloads
 import mx.sisetracker.data.download.DownloadState
 import mx.sisetracker.data.net.PortalError
@@ -62,6 +65,9 @@ data class CaseUiState(
     val newOrdenes: Set<Int> = emptySet(),
     val resoluciones: List<ResolucionEntity> = emptyList(),
     val relacionados: List<AsuntoRelacionadoEntity> = emptyList(),
+    /** Acuerdos the case page doesn't list, from the official file. */
+    val official: List<OfficialAcuerdoEntity> = emptyList(),
+    val sentencias: List<SentenciaEntity> = emptyList(),
     val captura: List<CapturaEntryEntity> = emptyList(),
     /** The portal's hearings and the user's dates from [today] on, soonest first. */
     val dates: List<CaseDate> = emptyList(),
@@ -102,11 +108,12 @@ class CaseViewModel(
     private val neun: String,
     private val cases: CaseRepository,
     private val downloads: CaseDownloads? = null,
+    sentencias: Flow<List<SentenciaEntity>> = flowOf(emptyList()),
     private val now: () -> LocalDateTime = { LocalDateTime.now(ZoneId.systemDefault()) },
 ) : ViewModel() {
     private val visit = MutableStateFlow(VisitState())
 
-    private val stored = combine(
+    private val page = combine(
         cases.observeCase(neun),
         cases.observeAcuerdos(neun),
         cases.observeResoluciones(neun),
@@ -121,6 +128,10 @@ class CaseViewModel(
             relacionados = relacionados,
             captura = captura,
         )
+    }
+
+    private val stored = combine(page, sentencias, cases.observeOfficialAcuerdos(neun)) { page, sentencias, official ->
+        page.copy(sentencias = sentencias, official = official)
     }
 
     /** What the user added to the case. */
@@ -250,7 +261,9 @@ class CaseViewModel(
     companion object {
         val Factory = viewModelFactory {
             initializer {
-                CaseViewModel(createSavedStateHandle().toRoute<CaseRoute>().neun, this.container.caseRepository, this.container.caseDownloads)
+                val neun = createSavedStateHandle().toRoute<CaseRoute>().neun
+                val container = this.container
+                CaseViewModel(neun, container.caseRepository, container.caseDownloads, container.sentenciaRepository.observeForCase(neun))
             }
         }
     }

@@ -499,6 +499,11 @@ fun SettingsScreen(
 private fun restoredText(result: RestoreResult): String = listOfNotNull(
     pluralStringResource(R.plurals.backup_restored, result.added, result.added),
     if (result.already > 0) pluralStringResource(R.plurals.backup_restored_already, result.already, result.already) else null,
+    if (result.sentenciasAdded > 0) {
+        pluralStringResource(R.plurals.backup_restored_sentencias, result.sentenciasAdded, result.sentenciasAdded)
+    } else {
+        null
+    },
 ).joinToString(" ")
 
 private val reportTime = DateTimeFormatter.ofPattern("dd/MM/yyyy HH:mm")

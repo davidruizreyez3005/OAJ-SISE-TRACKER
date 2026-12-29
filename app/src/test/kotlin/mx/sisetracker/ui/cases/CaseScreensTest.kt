@@ -22,6 +22,7 @@ import mx.sisetracker.data.catalog.CatalogRepository
 import mx.sisetracker.data.check.DailyCheckScheduler
 import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.lookup.LookupRepository
+import mx.sisetracker.data.sentencias.SentenciaFiles
 import mx.sisetracker.data.settings.SettingsStore
 import mx.sisetracker.testing.FakeCatalogDao
 import mx.sisetracker.testing.FakeSiseClient
@@ -297,7 +298,7 @@ class CaseScreensTest {
             mx.sisetracker.data.crawl.CatalogCrawlScheduler { androidx.work.WorkManager.getInstance(context) },
             mx.sisetracker.data.capture.DownloadsSaver(context),
             mx.sisetracker.data.transfer.CaseListTransfer(context, repository, java.io.File(context.cacheDir, "shared-test")),
-            CaseBackup(context, db, java.io.File(context.cacheDir, "shared-test"), iterations = 1_000),
+            CaseBackup(context, db, SentenciaFiles(java.io.File(context.filesDir, "sentencias-test")), java.io.File(context.cacheDir, "shared-test"), iterations = 1_000),
         )
         compose.setContent { SiseTrackerTheme { SettingsScreen(viewModel = viewModel) } }
 

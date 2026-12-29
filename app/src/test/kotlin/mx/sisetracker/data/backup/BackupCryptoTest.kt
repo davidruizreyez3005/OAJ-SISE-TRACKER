@@ -53,7 +53,7 @@ class BackupCryptoTest {
         assertEquals(Reason.WRONG_PASSWORD, failure(sealed, "caballo pila grapas".toCharArray()))
         assertEquals(Reason.NOT_A_BACKUP, failure("%PDF-1.7 no es un respaldo, es otro archivo".toByteArray()))
         assertEquals(Reason.NOT_A_BACKUP, failure(ByteArray(0)))
-        assertEquals(Reason.TOO_NEW, failure(sealed.copyOf().also { it[6] = 2 }))
+        assertEquals(Reason.TOO_NEW, failure(sealed.copyOf().also { it[6] = (BackupCrypto.VERSION + 1).toByte() }))
     }
 
     @Test

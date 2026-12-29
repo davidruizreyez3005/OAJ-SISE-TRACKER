@@ -33,7 +33,7 @@ android {
         targetSdk = 37
         versionCode = providers.environmentVariable("SISE_VERSION_CODE").map { it.toInt() }.getOrElse(commitCount)
         // The release workflow passes the tag's version.
-        versionName = providers.environmentVariable("SISE_VERSION_NAME").getOrElse("0.6.0")
+        versionName = providers.environmentVariable("SISE_VERSION_NAME").getOrElse("0.7.0")
         manifestPlaceholders["appLabel"] = "@string/app_name"
     }
 
@@ -111,6 +111,7 @@ dependencies {
     implementation(libs.androidx.navigation.compose)
     implementation(libs.androidx.datastore.preferences)
     implementation(libs.androidx.browser)
+    implementation(libs.androidx.webkit)
     implementation(libs.androidx.work.runtime.ktx)
     implementation(libs.androidx.room.runtime)
     implementation(libs.androidx.room.ktx)
@@ -125,6 +126,8 @@ dependencies {
     debugImplementation(libs.androidx.compose.ui.tooling)
     debugImplementation(libs.androidx.compose.ui.test.manifest)
 
+    // Text of the saved sentencias' PDFs: Android itself only reads it from version 15 on.
+    implementation(libs.pdfbox.android)
     implementation(libs.okhttp)
     implementation(libs.okhttp.coroutines)
     implementation(libs.kotlinx.coroutines.android)

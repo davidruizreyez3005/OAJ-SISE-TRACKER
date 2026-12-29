@@ -23,6 +23,7 @@ import mx.sisetracker.data.db.AcuerdoEntity
 import mx.sisetracker.data.db.AsuntoRelacionadoEntity
 import mx.sisetracker.data.db.CapturaEntryEntity
 import mx.sisetracker.data.db.CaseEntity
+import mx.sisetracker.data.db.OfficialAcuerdoEntity
 import mx.sisetracker.data.db.ResolucionEntity
 
 /** An acuerdo with its text: [complete] is false when only the cut résumé could be had. */
@@ -31,6 +32,9 @@ data class AcuerdoText(val acuerdo: AcuerdoEntity, val text: String, val complet
 /** A resolución and the name its document was saved under; null if there's none or it couldn't be downloaded. */
 data class ResolucionFile(val resolucion: ResolucionEntity, val fileName: String?)
 
+/** Where the official file's acuerdos start, among the pages by orden (which starts at 1). */
+private const val OFFICIAL = -1
+
 /** Everything the app has on one case, for its PDF. The user's own label and note aren't part of it. */
 data class CaseContents(
     val case: CaseEntity,
@@ -38,6 +42,8 @@ data class CaseContents(
     val resoluciones: List<ResolucionFile>,
     val relacionados: List<AsuntoRelacionadoEntity>,
     val captura: List<CapturaEntryEntity>,
+    /** Those only the official file has. */
+    val official: List<OfficialAcuerdoEntity> = emptyList(),
 )
 
 /** Pages to draw on, one at a time. */
@@ -164,10 +170,10 @@ class CasePdf(private val res: Resources, private val newDocument: () -> PagedDo
             if (contents.acuerdos.isEmpty()) text(res.getString(R.string.case_no_acuerdos), body)
             contents.acuerdos.forEach { (acuerdo) ->
                 val line = res.getString(R.string.pdf_index_line, acuerdo.numero, SiseDates.formatSpan(acuerdo.fechaAuto), acuerdo.tipoCuaderno)
-                val pageText = index[acuerdo.orden]?.toString().orEmpty()
-                val top = text(line, body, after = 2f, width = CONTENT_WIDTH - 40f)
-                canvas().drawText(pageText, PAGE_WIDTH - MARGIN - body.measureText(pageText), top - body.ascent(), body)
+                indexLine(line, index[acuerdo.orden])
             }
+
+            if (contents.official.isNotEmpty()) indexLine(res.getString(R.string.case_official_title), index[OFFICIAL])
 
             contents.acuerdos.forEach { (acuerdo, sintesis, complete) ->
                 newPage()
@@ -187,7 +193,29 @@ class CasePdf(private val res: Resources, private val newDocument: () -> PagedDo
                 if (!complete) text(res.getString(R.string.pdf_acuerdo_incomplete), warning, after = 6f)
                 text(sintesis, body)
             }
+
+            contents.official.forEachIndexed { index, acuerdo ->
+                if (index == 0) {
+                    newPage()
+                    acuerdoPages[OFFICIAL] = pageNumber
+                    text(res.getString(R.string.case_official_title), title, after = 4f)
+                    text(res.getString(R.string.pdf_official_source), label, after = 4f)
+                }
+                val dates = listOfNotNull(
+                    res.getString(R.string.acuerdo_chip_auto, SiseDates.formatSpan(acuerdo.fechaAuto)),
+                    acuerdo.fechaPublicacion?.let { res.getString(R.string.acuerdo_chip_publicado, SiseDates.formatSpan(it)) },
+                    acuerdo.tipoCuaderno,
+                )
+                text(dates.joinToString(" · "), heading, before = 14f, after = 5f)
+                text(acuerdo.sintesis, body)
+            }
             endPage()
+        }
+
+        private fun indexLine(line: String, page: Int?) {
+            val pageText = page?.toString().orEmpty()
+            val top = text(line, body, after = 2f, width = CONTENT_WIDTH - 40f)
+            canvas().drawText(pageText, PAGE_WIDTH - MARGIN - body.measureText(pageText), top - body.ascent(), body)
         }
 
         private fun section(title: Int) = text(res.getString(title), heading, before = 14f, after = 5f)

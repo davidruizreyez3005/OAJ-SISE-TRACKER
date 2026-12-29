@@ -35,6 +35,7 @@ import mx.sisetracker.data.dates.DateDraft
 import mx.sisetracker.data.dates.DateType
 import mx.sisetracker.data.db.SiseDatabase
 import mx.sisetracker.data.lookup.LookupRepository
+import mx.sisetracker.data.sentencias.SentenciaFiles
 import mx.sisetracker.data.settings.SettingsStore
 import mx.sisetracker.data.transfer.CaseListTransfer
 import mx.sisetracker.testing.FakeCatalogDao
@@ -276,7 +277,7 @@ class OwnDataScreensTest {
             CatalogCrawlScheduler { WorkManager.getInstance(context) },
             DownloadsSaver(context),
             CaseListTransfer(context, repository, shared),
-            CaseBackup(context, db, shared, iterations = 1_000),
+            CaseBackup(context, db, SentenciaFiles(File(context.filesDir, "sentencias-test")), shared, iterations = 1_000),
         )
     }
 

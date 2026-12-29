@@ -111,6 +111,7 @@ class CaseDownloader(
             resoluciones = documents.map { it.first },
             relacionados = cases.observeRelacionados(neun).first(),
             captura = cases.observeCaptura(neun).first(),
+            official = cases.observeOfficialAcuerdos(neun).first(),
         )
         val main = File(folder, "$name expediente completo.pdf")
         withContext(Dispatchers.Default) { pdf.write(contents, main) }

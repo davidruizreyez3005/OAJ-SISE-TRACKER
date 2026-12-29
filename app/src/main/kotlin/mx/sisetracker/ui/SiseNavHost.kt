@@ -30,6 +30,7 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -45,8 +46,9 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavDestination
@@ -70,6 +72,9 @@ import mx.sisetracker.ui.home.HomeScreen
 import mx.sisetracker.ui.portal.PortalScreen
 import mx.sisetracker.ui.search.SearchScreen
 import mx.sisetracker.ui.searchacuerdos.AcuerdoSearchScreen
+import mx.sisetracker.ui.sentencias.BuscadorScreen
+import mx.sisetracker.ui.sentencias.SentenciaScreen
+import mx.sisetracker.ui.sentencias.SentenciasScreen
 import mx.sisetracker.ui.settings.SettingsScreen
 
 @Serializable
@@ -106,10 +111,23 @@ data class AcuerdoSearchRoute(val query: String? = null)
 @Serializable
 data object SettingsRoute
 
+/** The saved sentencias. */
+@Serializable
+data object SentenciasRoute
+
+/** The official "Buscador de Sentencias", for the saved case [neun] if given; with [casePage], that case's own page there. */
+@Serializable
+data class BuscadorRoute(val neun: String? = null, val casePage: Boolean = false)
+
+/** A saved sentencia; with [page], its text there, looking for [query]. */
+@Serializable
+data class SentenciaRoute(val id: Long, val page: Int? = null, val query: String? = null)
+
 /** The bottom bar's screens. */
-private enum class MainTab(val route: Any, @param:StringRes val label: Int) {
+internal enum class MainTab(val route: Any, @param:StringRes val label: Int) {
     HOME(HomeRoute, R.string.tab_home),
     AGENDA(AgendaRoute, R.string.tab_agenda),
+    SENTENCIAS(SentenciasRoute, R.string.sentencias_title),
     SEARCH(SearchTabRoute, R.string.tab_search),
     SETTINGS(SettingsRoute, R.string.settings_title),
 }
@@ -197,6 +215,33 @@ fun SiseNavHost(
             composable<SettingsRoute> {
                 AboveBar(barHeight) { SettingsScreen(onImportFile = appViewModel::onImportFile) }
             }
+            composable<SentenciasRoute> {
+                AboveBar(barHeight) {
+                    SentenciasScreen(
+                        onSearchPortal = { navController.navigate(BuscadorRoute()) },
+                        onOpen = { id -> navController.navigate(SentenciaRoute(id)) },
+                        onOpenHit = { id, page, query -> navController.navigate(SentenciaRoute(id, page, query)) },
+                    )
+                }
+            }
+            composable<BuscadorRoute> { entry ->
+                val route = entry.toRoute<BuscadorRoute>()
+                BuscadorScreen(
+                    onBack = back,
+                    onOpenSaved = { id -> navController.navigate(SentenciaRoute(id)) },
+                    caseNeun = route.neun.takeIf { route.casePage },
+                )
+            }
+            composable<SentenciaRoute> { entry ->
+                SentenciaScreen(
+                    onBack = back,
+                    onOpenCase = openCase,
+                    onSearchCase = { sentencia ->
+                        navController.navigate(SearchRoute(sentencia.expediente, sentencia.organoName, sentencia.tipoAsunto))
+                    },
+                    openPage = entry.toRoute<SentenciaRoute>().page,
+                )
+            }
             composable<AcuerdoSearchRoute> {
                 AcuerdoSearchScreen(
                     onBack = back,
@@ -234,6 +279,9 @@ fun SiseNavHost(
                         )
                     },
                     onOpenCase = openCase,
+                    onOpenSentencia = { id -> navController.navigate(SentenciaRoute(id)) },
+                    onSearchSentencias = { navController.navigate(BuscadorRoute(neun)) },
+                    onOfficialFile = { navController.navigate(BuscadorRoute(neun, casePage = true)) },
                 )
             }
             composable<AcuerdoRoute> {
@@ -304,6 +352,8 @@ private fun AnimatedContentTransitionScope<NavBackStackEntry>.sideOut(
 /** Screens move an eighth of the width: enough to show the direction. */
 private const val SIDE_FRACTION = 8
 
+private const val MAX_BAR_FONT_SCALE = 1.08f
+
 /** A main screen, kept clear of the bottom bar drawn over it. */
 @Composable
 private fun AboveBar(barHeight: Dp, content: @Composable () -> Unit) {
@@ -316,11 +366,15 @@ private fun AboveBar(barHeight: Dp, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun MainBar(current: MainTab?, unseen: Int, onOpen: (MainTab) -> Unit, modifier: Modifier = Modifier) {
+internal fun MainBar(current: MainTab?, unseen: Int, onOpen: (MainTab) -> Unit, modifier: Modifier = Modifier) {
     val colors = MaterialTheme.colorScheme
     Column(modifier) {
         HorizontalDivider(color = colors.outlineVariant)
         NavigationBar(containerColor = colors.surfaceContainerLow) {
+            // Five names side by side only fit a narrow phone a little larger than usual, so
+            // with large text these stay all the same size instead of being cut.
+            val density = LocalDensity.current
+            val limited = Density(density.density, density.fontScale.coerceAtMost(MAX_BAR_FONT_SCALE))
             MainTab.entries.forEach { tab ->
                 NavigationBarItem(
                     selected = tab == current,
@@ -329,12 +383,18 @@ private fun MainBar(current: MainTab?, unseen: Int, onOpen: (MainTab) -> Unit, m
                         BadgedBox(
                             badge = {
                                 if (tab == MainTab.HOME && unseen > 0) {
-                                    Badge(containerColor = colors.tertiary, contentColor = colors.onTertiary) { Text(unseen.toString()) }
+                                    Badge(containerColor = colors.tertiary, contentColor = colors.onTertiary) {
+                                        CompositionLocalProvider(LocalDensity provides limited) { Text(unseen.toString()) }
+                                    }
                                 }
                             },
                         ) { Icon(tab.icon(), contentDescription = null) }
                     },
-                    label = { Text(stringResource(tab.label), maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    label = {
+                        CompositionLocalProvider(LocalDensity provides limited) {
+                            Text(stringResource(tab.label), maxLines = 1, softWrap = false, fontSize = 11.sp, letterSpacing = 0.sp)
+                        }
+                    },
                     colors = NavigationBarItemDefaults.colors(
                         selectedIconColor = colors.onPrimaryContainer,
                         selectedTextColor = colors.primary,
@@ -352,6 +412,7 @@ private fun MainBar(current: MainTab?, unseen: Int, onOpen: (MainTab) -> Unit, m
 private fun MainTab.icon(): Painter = when (this) {
     MainTab.HOME -> painterResource(R.drawable.ic_folder)
     MainTab.AGENDA -> painterResource(R.drawable.ic_event)
+    MainTab.SENTENCIAS -> painterResource(R.drawable.ic_library_books)
     MainTab.SEARCH -> rememberVectorPainter(Icons.Filled.Search)
     MainTab.SETTINGS -> rememberVectorPainter(Icons.Filled.Settings)
 }
